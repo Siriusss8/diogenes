@@ -1,0 +1,236 @@
+import type { HistoryItem } from '@/types/index';
+
+/**
+ * `<history-panel>` Web Component
+ *
+ * Displays recent search queries in reverse chronological order.
+ * Emits `history-select` event when a user clicks a history item to re-search.
+ * Handles localStorage unavailability gracefully by showing an informative message.
+ *
+ * Usage:
+ *   const el = document.createElement('history-panel') as HistoryPanel;
+ *   el.items = historyItems;
+ *   document.body.appendChild(el);
+ */
+export class HistoryPanel extends HTMLElement {
+  private _items: HistoryItem[] = [];
+  private _shadow: ShadowRoot;
+  private _storageAvailable = true;
+
+  constructor() {
+    super();
+    this._shadow = this.attachShadow({ mode: 'open' });
+  }
+
+  get items(): HistoryItem[] {
+    return this._items;
+  }
+
+  set items(value: HistoryItem[]) {
+    this._items = value;
+    this.render();
+  }
+
+  get storageAvailable(): boolean {
+    return this._storageAvailable;
+  }
+
+  set storageAvailable(value: boolean) {
+    this._storageAvailable = value;
+    this.render();
+  }
+
+  connectedCallback(): void {
+    this.render();
+  }
+
+  private render(): void {
+    this._shadow.innerHTML = `
+      <style>${HistoryPanel.styles}</style>
+      <section class="history-panel" aria-label="Search history">
+        <h2 class="panel-heading">Recent Searches</h2>
+        ${this.renderContent()}
+      </section>
+    `;
+    this.attachListeners();
+  }
+
+  private renderContent(): string {
+    if (!this._storageAvailable) {
+      return `
+        <div class="unavailable-message" role="alert">
+          <p>History is unavailable. Local storage is not accessible in your browser.</p>
+        </div>
+      `;
+    }
+
+    if (this._items.length === 0) {
+      return `
+        <p class="empty-message" role="status">No recent searches</p>
+      `;
+    }
+
+    return `
+      <ul class="history-list" role="list">
+        ${this._items.map(item => `
+          <li class="history-item" role="listitem">
+            <button
+              class="history-button"
+              data-query="${this.escapeAttr(item.query)}"
+              aria-label="Search for ${this.escapeAttr(item.query)}"
+            >
+              <span class="history-query">${this.escapeHtml(item.query)}</span>
+              <span class="history-time" aria-label="${this.formatFullDate(item.timestamp)}">${this.formatRelativeTime(item.timestamp)}</span>
+            </button>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+  }
+
+  private attachListeners(): void {
+    const buttons = this._shadow.querySelectorAll('.history-button');
+    buttons.forEach(button => {
+      button.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const query = target.dataset.query;
+        if (query) {
+          this.dispatchEvent(new CustomEvent('history-select', {
+            detail: { query },
+            bubbles: true,
+            composed: true,
+          }));
+        }
+      });
+    });
+  }
+
+  private formatRelativeTime(timestamp: number): string {
+    const now = Date.now();
+    const diff = now - timestamp;
+    const seconds = Math.floor(diff / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+
+    if (seconds < 60) return 'just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    if (days < 7) return `${days}d ago`;
+    return this.formatShortDate(timestamp);
+  }
+
+  private formatShortDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  private formatFullDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    return date.toLocaleString();
+  }
+
+  private escapeHtml(text: string): string {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  private escapeAttr(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  private static readonly styles = `
+    :host {
+      display: block;
+      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
+      color: var(--color-text, #212529);
+    }
+
+    .history-panel {
+      padding: var(--space-4, 1rem);
+    }
+
+    .panel-heading {
+      font-size: var(--text-lg, 1.125rem);
+      font-weight: 600;
+      margin: 0 0 var(--space-3, 0.75rem) 0;
+      color: var(--color-text, #212529);
+    }
+
+    .empty-message {
+      color: var(--color-text-muted, #6c757d);
+      font-size: var(--text-sm, 0.875rem);
+      margin: var(--space-4, 1rem) 0;
+    }
+
+    .unavailable-message {
+      color: var(--color-warning, #e67700);
+      font-size: var(--text-sm, 0.875rem);
+      padding: var(--space-3, 0.75rem);
+      background: var(--color-bg-secondary, #f8f9fa);
+      border-radius: var(--radius-md, 0.5rem);
+      border-left: 3px solid var(--color-warning, #e67700);
+    }
+
+    .unavailable-message p {
+      margin: 0;
+    }
+
+    .history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .history-item {
+      margin: 0;
+    }
+
+    .history-button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: var(--tap-target-min, 44px);
+      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      background: none;
+      border: none;
+      border-radius: var(--radius-md, 0.5rem);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      font-size: var(--text-base, 1rem);
+      color: var(--color-text, #212529);
+      transition: background var(--transition-fast, 150ms ease);
+      gap: var(--space-2, 0.5rem);
+    }
+
+    .history-button:hover,
+    .history-button:focus-visible {
+      background: var(--color-surface-hover, #f1f3f5);
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: -2px;
+    }
+
+    .history-query {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-time {
+      flex-shrink: 0;
+      font-size: var(--text-xs, 0.75rem);
+      color: var(--color-text-muted, #6c757d);
+    }
+  `;
+}
+
+customElements.define('history-panel', HistoryPanel);

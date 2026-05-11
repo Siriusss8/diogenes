@@ -1,0 +1,61 @@
+NOTICE — Third-Party Data Sources and Licenses
+================================================
+
+Diogenes incorporates data from the following third-party sources:
+
+
+1. Perseus Digital Library — LSJ Lexicon
+-----------------------------------------
+Source: Liddell-Scott-Jones Greek-English Lexicon (XML)
+Provider: Perseus Digital Library, Tufts University
+URL: https://github.com/PerseusDL/lexica
+License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC-BY-SA 3.0)
+License URL: https://creativecommons.org/licenses/by-sa/3.0/
+
+The LSJ lexicon data is used to provide comprehensive dictionary entries
+including headwords, definitions, senses, citations, and cross-references.
+
+
+2. helmadik/shortdefs — Short Definitions
+------------------------------------------
+Source: Short English definitions for Ancient Greek headwords
+Provider: helmadik
+URL: https://github.com/helmadik/shortdefs
+License: Public Domain
+
+Short definitions are displayed as concise glosses at the top of each
+dictionary entry for quick reference.
+
+
+3. Morpheus — Morphological Analysis Data
+-------------------------------------------
+Source: Morphological analysis engine and inflection data
+Provider: Perseus Digital Library, Tufts University
+URL: https://github.com/PerseusDL/morpheus
+License: GNU General Public License v2.0 (GPL-2.0)
+License URL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Morpheus data is used to map inflected Greek word forms to their
+dictionary lemmas with full grammatical parsing information (part of
+speech, tense, mood, voice, person, number, case, gender).
+
+
+Attribution Requirements
+========================
+
+When redistributing or displaying data from these sources:
+
+- Perseus LSJ data requires attribution under CC-BY-SA 3.0. Any
+  derivative works must also be shared under the same or compatible license.
+
+- Morpheus data is distributed under GPL-2.0. The morphological mapping
+  data compiled into the local database is a derived work of Morpheus.
+
+- helmadik/shortdefs data is in the public domain and may be used freely.
+
+
+Contact
+=======
+
+For questions about data licensing or attribution, please refer to the
+original source repositories linked above.

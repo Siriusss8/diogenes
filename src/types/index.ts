@@ -1,0 +1,70 @@
+export interface DictionaryEntry {
+  id: number;
+  lemma: string;              // polytonic Greek headword
+  lemmaNormalized: string;    // accent-stripped
+  shortDef: string | null;    // one-line gloss
+  senses: Sense[];            // hierarchical sense tree
+  citations: Citation[];
+  crossRefs: string[];        // lemmas of cross-referenced entries
+  source: string;
+}
+
+export interface Sense {
+  level: number;              // nesting depth (I, A, 1, a, etc.)
+  label: string;              // sense number/letter
+  definition: string;
+  subsenses: Sense[];
+  citations: Citation[];
+}
+
+export interface Citation {
+  author: string;
+  work: string;
+  reference: string;          // e.g., "Il.1.1"
+  text?: string;              // quoted Greek text
+}
+
+export interface MorphAnalysis {
+  form: string;               // the inflected form queried
+  lemma: string;              // dictionary headword
+  partOfSpeech: string;
+  parsing: MorphParsing;
+}
+
+export interface MorphParsing {
+  tense?: string;
+  mood?: string;
+  voice?: string;
+  person?: string;
+  number?: string;
+  case?: string;
+  gender?: string;
+  degree?: string;
+}
+
+export interface HistoryItem {
+  id: number;
+  query: string;
+  timestamp: number;
+}
+
+export interface BookmarkItem {
+  id: number;
+  lemma: string;
+  timestamp: number;
+}
+
+export interface DbStatus {
+  isReady: boolean;
+  setupRequired: boolean;
+  version: string | null;
+  entryCount: number;
+  morphCount: number;
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  availableVersion: string;
+  changelogUrl?: string;
+  estimatedSize: number;
+}

@@ -1,0 +1,400 @@
+import { isGreekScript, toGreek } from '@/lib/transliterator';
+
+/**
+ * `<search-bar>` Web Component
+ *
+ * A search input with debounced autocomplete, keyboard navigation,
+ * and full ARIA support for assistive technologies.
+ *
+ * Events emitted:
+ * - `search-submit`: User presses Enter or submits the search
+ * - `autocomplete-request`: User types ≥ 2 chars (debounced 300ms)
+ * - `suggestion-select`: User selects a suggestion from the dropdown
+ *
+ * Properties:
+ * - `suggestions` (string[]): Set by parent after receiving autocomplete results
+ */
+export class SearchBar extends HTMLElement {
+  private _shadow: ShadowRoot;
+  private _suggestions: string[] = [];
+  private _activeIndex = -1;
+  private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private _isOpen = false;
+
+  static readonly DEBOUNCE_MS = 300;
+
+  constructor() {
+    super();
+    this._shadow = this.attachShadow({ mode: 'open' });
+  }
+
+  get suggestions(): string[] {
+    return this._suggestions;
+  }
+
+  set suggestions(value: string[]) {
+    this._suggestions = value;
+    this._activeIndex = -1;
+    this._isOpen = value.length > 0;
+    this.renderDropdown();
+    this.updateAriaExpanded();
+    this.announceCount();
+  }
+
+  connectedCallback(): void {
+    this.render();
+    this.attachListeners();
+  }
+
+  disconnectedCallback(): void {
+    if (this._debounceTimer !== null) {
+      clearTimeout(this._debounceTimer);
+    }
+  }
+
+  private get inputEl(): HTMLInputElement {
+    return this._shadow.querySelector('#search-input') as HTMLInputElement;
+  }
+
+  private get listboxEl(): HTMLElement {
+    return this._shadow.querySelector('#suggestions-listbox') as HTMLElement;
+  }
+
+  private get liveRegionEl(): HTMLElement {
+    return this._shadow.querySelector('#aria-live-region') as HTMLElement;
+  }
+
+  private render(): void {
+    this._shadow.innerHTML = `
+      <style>${SearchBar.styles}</style>
+      <div class="search-bar">
+        <input
+          id="search-input"
+          type="text"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="suggestions-listbox"
+          aria-autocomplete="list"
+          aria-activedescendant=""
+          aria-label="Search Greek dictionary"
+          placeholder="Search (Greek or Latin)…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <ul
+          id="suggestions-listbox"
+          role="listbox"
+          aria-label="Autocomplete suggestions"
+          class="suggestions-dropdown hidden"
+        ></ul>
+        <div
+          id="aria-live-region"
+          aria-live="polite"
+          aria-atomic="true"
+          class="sr-only"
+        ></div>
+      </div>
+    `;
+  }
+
+  private attachListeners(): void {
+    const input = this.inputEl;
+
+    input.addEventListener('input', () => {
+      this.handleInput();
+    });
+
+    input.addEventListener('keydown', (e: KeyboardEvent) => {
+      this.handleKeydown(e);
+    });
+
+    // Close dropdown on blur (with delay to allow click on suggestion)
+    input.addEventListener('blur', () => {
+      setTimeout(() => {
+        this.closeDropdown();
+      }, 200);
+    });
+  }
+
+  private handleInput(): void {
+    const value = this.inputEl.value;
+
+    // Clear previous debounce
+    if (this._debounceTimer !== null) {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = null;
+    }
+
+    // Close dropdown if less than 2 chars
+    if (value.length < 2) {
+      this.closeDropdown();
+      return;
+    }
+
+    // Debounce autocomplete request
+    this._debounceTimer = setTimeout(() => {
+      const query = this.getProcessedQuery(value);
+      this.dispatchEvent(new CustomEvent('autocomplete-request', {
+        detail: { query, raw: value },
+        bubbles: true,
+        composed: true,
+      }));
+    }, SearchBar.DEBOUNCE_MS);
+  }
+
+  private handleKeydown(e: KeyboardEvent): void {
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        this.navigateDown();
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        this.navigateUp();
+        break;
+      case 'Enter':
+        e.preventDefault();
+        this.handleEnter();
+        break;
+      case 'Escape':
+        e.preventDefault();
+        this.closeDropdown();
+        break;
+    }
+  }
+
+  private navigateDown(): void {
+    if (!this._isOpen || this._suggestions.length === 0) return;
+    this._activeIndex = Math.min(this._activeIndex + 1, this._suggestions.length - 1);
+    this.updateActiveDescendant();
+    this.renderDropdown();
+  }
+
+  private navigateUp(): void {
+    if (!this._isOpen || this._suggestions.length === 0) return;
+    this._activeIndex = Math.max(this._activeIndex - 1, -1);
+    this.updateActiveDescendant();
+    this.renderDropdown();
+  }
+
+  private handleEnter(): void {
+    if (this._isOpen && this._activeIndex >= 0 && this._activeIndex < this._suggestions.length) {
+      // Select the active suggestion
+      const selected = this._suggestions[this._activeIndex];
+      this.inputEl.value = selected;
+      this.closeDropdown();
+      this.dispatchEvent(new CustomEvent('suggestion-select', {
+        detail: { suggestion: selected },
+        bubbles: true,
+        composed: true,
+      }));
+    } else {
+      // Submit the search
+      const value = this.inputEl.value;
+      if (value.trim().length > 0) {
+        const query = this.getProcessedQuery(value);
+        this.closeDropdown();
+        this.dispatchEvent(new CustomEvent('search-submit', {
+          detail: { query, raw: value },
+          bubbles: true,
+          composed: true,
+        }));
+      }
+    }
+  }
+
+  private selectSuggestion(index: number): void {
+    if (index < 0 || index >= this._suggestions.length) return;
+    const selected = this._suggestions[index];
+    this.inputEl.value = selected;
+    this.closeDropdown();
+    this.dispatchEvent(new CustomEvent('suggestion-select', {
+      detail: { suggestion: selected },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
+  private closeDropdown(): void {
+    this._isOpen = false;
+    this._activeIndex = -1;
+    this.renderDropdown();
+    this.updateAriaExpanded();
+    this.updateActiveDescendant();
+  }
+
+  private renderDropdown(): void {
+    const listbox = this.listboxEl;
+    if (!listbox) return;
+
+    if (!this._isOpen || this._suggestions.length === 0) {
+      listbox.innerHTML = '';
+      listbox.classList.add('hidden');
+      return;
+    }
+
+    listbox.classList.remove('hidden');
+    listbox.innerHTML = this._suggestions.map((suggestion, i) => `
+      <li
+        id="suggestion-${i}"
+        role="option"
+        class="suggestion-item${i === this._activeIndex ? ' active' : ''}"
+        aria-selected="${i === this._activeIndex}"
+        lang="grc"
+      >${this.escapeHtml(suggestion)}</li>
+    `).join('');
+
+    // Attach click listeners to suggestions
+    const items = listbox.querySelectorAll('.suggestion-item');
+    items.forEach((item, i) => {
+      item.addEventListener('mousedown', (e) => {
+        e.preventDefault(); // Prevent blur
+        this.selectSuggestion(i);
+      });
+    });
+  }
+
+  private updateAriaExpanded(): void {
+    const input = this.inputEl;
+    if (input) {
+      input.setAttribute('aria-expanded', String(this._isOpen));
+    }
+  }
+
+  private updateActiveDescendant(): void {
+    const input = this.inputEl;
+    if (input) {
+      if (this._activeIndex >= 0) {
+        input.setAttribute('aria-activedescendant', `suggestion-${this._activeIndex}`);
+      } else {
+        input.setAttribute('aria-activedescendant', '');
+      }
+    }
+  }
+
+  private announceCount(): void {
+    const region = this.liveRegionEl;
+    if (!region) return;
+    const count = this._suggestions.length;
+    if (count === 0) {
+      region.textContent = '';
+    } else {
+      region.textContent = `${count} suggestion${count === 1 ? '' : 's'} available`;
+    }
+  }
+
+  /**
+   * Process the raw input: auto-detect Greek vs Latin and transliterate if needed.
+   */
+  private getProcessedQuery(raw: string): string {
+    if (isGreekScript(raw)) {
+      return raw;
+    }
+    return toGreek(raw);
+  }
+
+  private escapeHtml(text: string): string {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  private static readonly styles = `
+    :host {
+      display: block;
+      font-family: var(--font-ui);
+    }
+
+    .search-bar {
+      position: relative;
+    }
+
+    #search-input {
+      width: 100%;
+      box-sizing: border-box;
+      font-family: var(--font-greek);
+      font-size: var(--text-lg, 1.125rem);
+      padding: var(--space-4, 1rem) var(--space-6, 1.5rem);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg, 0.75rem);
+      background: var(--color-surface);
+      color: var(--color-text);
+      outline: none;
+      transition: border-color var(--transition-normal),
+                  box-shadow var(--transition-normal);
+      min-height: var(--tap-target-min, 44px);
+      letter-spacing: 0.01em;
+    }
+
+    #search-input:focus {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(212, 168, 83, 0.15), var(--shadow-glow);
+    }
+
+    #search-input::placeholder {
+      color: var(--color-text-muted);
+      font-family: var(--font-ui);
+      font-style: italic;
+    }
+
+    .suggestions-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin: 0;
+      padding: var(--space-2, 0.5rem) 0;
+      list-style: none;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg, 0.75rem);
+      box-shadow: var(--shadow-lg);
+      max-height: 280px;
+      overflow-y: auto;
+      z-index: 100;
+      margin-top: var(--space-2, 0.5rem);
+    }
+
+    .suggestions-dropdown.hidden {
+      display: none;
+    }
+
+    .suggestion-item {
+      font-family: var(--font-greek);
+      font-size: var(--text-lg, 1.125rem);
+      padding: var(--space-3, 0.75rem) var(--space-6, 1.5rem);
+      cursor: pointer;
+      color: var(--color-text);
+      min-height: var(--tap-target-min, 44px);
+      display: flex;
+      align-items: center;
+      transition: background var(--transition-fast);
+    }
+
+    .suggestion-item:hover,
+    .suggestion-item.active {
+      background: var(--color-surface-hover);
+      color: var(--color-primary);
+    }
+
+    .suggestion-item[aria-selected="true"] {
+      background: var(--color-surface-hover);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border-width: 0;
+    }
+  `;
+}
+
+customElements.define('search-bar', SearchBar);
