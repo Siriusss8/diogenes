@@ -11,6 +11,10 @@ function createMockSearchEngine(overrides: Partial<SearchEngine> = {}): SearchEn
     lookupLemma: vi.fn().mockResolvedValue(null),
     analyzeMorphology: vi.fn().mockResolvedValue([]),
     getStatus: vi.fn().mockResolvedValue({ isReady: true, setupRequired: false, version: '1.0', entryCount: 100, morphCount: 50 }),
+    sendRaw: vi.fn().mockResolvedValue({ id: 'mock', type: 'setup.done' }),
+    addBookmark: vi.fn().mockResolvedValue([]),
+    removeBookmark: vi.fn().mockResolvedValue([]),
+    listBookmarks: vi.fn().mockResolvedValue([]),
     dispose: vi.fn(),
     ...overrides,
   };

@@ -1,11 +1,13 @@
 import type { SearchEngine } from '@/lib/search-engine';
-import type { DictionaryEntry } from '@/types/index';
+import type { DictionaryEntry, BookmarkItem } from '@/types/index';
 import './search-bar';
 import './search-results';
 import './dict-entry';
+import './bookmarks-panel';
 import { SearchBar } from './search-bar';
 import { SearchResults } from './search-results';
 import { DictEntry } from './dict-entry';
+import { BookmarksPanel } from './bookmarks-panel';
 
 /**
  * `<app-shell>` Web Component
@@ -32,6 +34,8 @@ import { DictEntry } from './dict-entry';
 export class AppShell extends HTMLElement {
   private _shadow: ShadowRoot;
   private _searchEngine: SearchEngine | null = null;
+  private _bookmarkedLemmas: Set<string> = new Set();
+  private _bookmarksPanelVisible = false;
 
   constructor() {
     super();
@@ -44,6 +48,9 @@ export class AppShell extends HTMLElement {
 
   set searchEngine(value: SearchEngine | null) {
     this._searchEngine = value;
+    if (value) {
+      this.loadBookmarks();
+    }
   }
 
   connectedCallback(): void {
@@ -63,13 +70,25 @@ export class AppShell extends HTMLElement {
     return this._shadow.querySelector('dict-entry') as DictEntry | null;
   }
 
+  private get bookmarksPanelEl(): BookmarksPanel | null {
+    return this._shadow.querySelector('bookmarks-panel') as BookmarksPanel | null;
+  }
+
+  private get bookmarksToggleEl(): HTMLButtonElement | null {
+    return this._shadow.querySelector('.bookmarks-toggle') as HTMLButtonElement | null;
+  }
+
   private render(): void {
     this._shadow.innerHTML = `
       <style>${AppShell.styles}</style>
       <div class="app-shell">
         <header class="app-header">
           <search-bar></search-bar>
+          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section">☆ Bookmarks</button>
         </header>
+        <section id="bookmarks-section" class="bookmarks-section${this._bookmarksPanelVisible ? '' : ' hidden'}" aria-label="Bookmarks section">
+          <bookmarks-panel></bookmarks-panel>
+        </section>
         <main class="app-main">
           <section class="results-panel" aria-label="Search results">
             <search-results></search-results>
@@ -86,6 +105,8 @@ export class AppShell extends HTMLElement {
     const searchBar = this.searchBarEl;
     const searchResults = this.searchResultsEl;
     const dictEntry = this.dictEntryEl;
+    const bookmarksPanel = this.bookmarksPanelEl;
+    const bookmarksToggle = this.bookmarksToggleEl;
 
     if (searchBar) {
       searchBar.addEventListener('search-submit', ((e: CustomEvent) => {
@@ -115,6 +136,30 @@ export class AppShell extends HTMLElement {
       dictEntry.addEventListener('lookup-lemma', ((e: CustomEvent) => {
         this.handleLookupLemma(e.detail.lemma);
       }) as EventListener);
+
+      dictEntry.addEventListener('bookmark-add', ((e: CustomEvent) => {
+        this.handleBookmarkAdd(e.detail.lemma);
+      }) as EventListener);
+
+      dictEntry.addEventListener('bookmark-remove', ((e: CustomEvent) => {
+        this.handleBookmarkRemove(e.detail.lemma);
+      }) as EventListener);
+    }
+
+    if (bookmarksPanel) {
+      bookmarksPanel.addEventListener('bookmark-select', ((e: CustomEvent) => {
+        this.handleBookmarkSelect(e.detail.lemma);
+      }) as EventListener);
+
+      bookmarksPanel.addEventListener('bookmark-remove', ((e: CustomEvent) => {
+        this.handleBookmarkRemove(e.detail.lemma);
+      }) as EventListener);
+    }
+
+    if (bookmarksToggle) {
+      bookmarksToggle.addEventListener('click', () => {
+        this.toggleBookmarksPanel();
+      });
     }
   }
 
@@ -150,6 +195,7 @@ export class AppShell extends HTMLElement {
     const dictEntry = this.dictEntryEl;
     if (dictEntry) {
       dictEntry.entry = entry;
+      dictEntry.bookmarked = this._bookmarkedLemmas.has(entry.lemma);
     }
   }
 
@@ -162,10 +208,89 @@ export class AppShell extends HTMLElement {
         const dictEntry = this.dictEntryEl;
         if (dictEntry) {
           dictEntry.entry = entry;
+          dictEntry.bookmarked = this._bookmarkedLemmas.has(entry.lemma);
         }
       }
     } catch {
       // Silently handle lookup errors
+    }
+  }
+
+  private async handleBookmarkAdd(lemma: string): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const items = await this._searchEngine.addBookmark(lemma);
+      this.updateBookmarkState(items);
+    } catch {
+      // Silently handle bookmark errors
+    }
+  }
+
+  private async handleBookmarkRemove(lemma: string): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const items = await this._searchEngine.removeBookmark(lemma);
+      this.updateBookmarkState(items);
+    } catch {
+      // Silently handle bookmark errors
+    }
+  }
+
+  private async handleBookmarkSelect(lemma: string): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const entry = await this._searchEngine.lookupLemma(lemma);
+      if (entry) {
+        const dictEntry = this.dictEntryEl;
+        if (dictEntry) {
+          dictEntry.entry = entry;
+          dictEntry.bookmarked = this._bookmarkedLemmas.has(entry.lemma);
+        }
+      }
+    } catch {
+      // Silently handle lookup errors
+    }
+  }
+
+  private async loadBookmarks(): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const items = await this._searchEngine.listBookmarks();
+      this.updateBookmarkState(items);
+    } catch {
+      // Silently handle bookmark load errors
+    }
+  }
+
+  private updateBookmarkState(items: BookmarkItem[]): void {
+    this._bookmarkedLemmas = new Set(items.map(item => item.lemma));
+
+    const bookmarksPanel = this.bookmarksPanelEl;
+    if (bookmarksPanel) {
+      bookmarksPanel.items = items;
+    }
+
+    const dictEntry = this.dictEntryEl;
+    if (dictEntry && dictEntry.entry) {
+      dictEntry.bookmarked = this._bookmarkedLemmas.has(dictEntry.entry.lemma);
+    }
+  }
+
+  private toggleBookmarksPanel(): void {
+    this._bookmarksPanelVisible = !this._bookmarksPanelVisible;
+
+    const section = this._shadow.querySelector('.bookmarks-section');
+    if (section) {
+      section.classList.toggle('hidden', !this._bookmarksPanelVisible);
+    }
+
+    const toggle = this.bookmarksToggleEl;
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(this._bookmarksPanelVisible));
     }
   }
 
@@ -192,6 +317,51 @@ export class AppShell extends HTMLElement {
       margin-bottom: var(--space-6, 1.5rem);
       padding-bottom: var(--space-4, 1rem);
       border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      gap: var(--space-4, 1rem);
+    }
+
+    .app-header search-bar {
+      flex: 1;
+    }
+
+    .bookmarks-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      font-size: var(--text-sm, 0.875rem);
+      font-family: inherit;
+      background: none;
+      border: 1px solid var(--color-border, #dee2e6);
+      border-radius: var(--radius-md, 0.5rem);
+      cursor: pointer;
+      color: var(--color-text-muted, #6c757d);
+      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease);
+      min-height: var(--tap-target-min, 44px);
+      white-space: nowrap;
+    }
+
+    .bookmarks-toggle:hover,
+    .bookmarks-toggle:focus-visible {
+      background: var(--color-surface-hover, #f1f3f5);
+      border-color: var(--color-gold, #f59f00);
+      color: var(--color-gold, #f59f00);
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: 2px;
+    }
+
+    .bookmarks-section {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg, 0.75rem);
+      margin-bottom: var(--space-4, 1rem);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .bookmarks-section.hidden {
+      display: none;
     }
 
     .app-main {

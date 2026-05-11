@@ -17,6 +17,7 @@ import type { DictionaryEntry, Sense } from '@/types/index';
  */
 export class DictEntry extends HTMLElement {
   private _entry: DictionaryEntry | null = null;
+  private _bookmarked = false;
   private _shadow: ShadowRoot;
 
   static get observedAttributes(): string[] {
@@ -37,6 +38,15 @@ export class DictEntry extends HTMLElement {
     this.render();
   }
 
+  get bookmarked(): boolean {
+    return this._bookmarked;
+  }
+
+  set bookmarked(value: boolean) {
+    this._bookmarked = value;
+    this.render();
+  }
+
   connectedCallback(): void {
     this.render();
   }
@@ -48,12 +58,15 @@ export class DictEntry extends HTMLElement {
     }
 
     const entry = this._entry;
+    const bookmarkLabel = this._bookmarked ? '★ Bookmarked' : '☆ Bookmark';
+    const bookmarkClass = this._bookmarked ? 'bookmark-btn bookmarked' : 'bookmark-btn';
     this._shadow.innerHTML = `
       <style>${DictEntry.styles}</style>
       <article class="dict-entry" role="article" aria-label="Dictionary entry for ${this.escapeHtml(entry.lemma)}">
         <header class="entry-header">
           <h1 class="headword" lang="grc">${this.escapeHtml(entry.lemma)}</h1>
           <span class="source-badge" aria-label="Source: ${this.escapeHtml(entry.source)}">${this.escapeHtml(entry.source.toUpperCase())}</span>
+          <button class="${bookmarkClass}" aria-label="${bookmarkLabel}" aria-pressed="${this._bookmarked}">${bookmarkLabel}</button>
         </header>
         ${entry.shortDef ? `<p class="short-def" aria-label="Short definition">${this.escapeHtml(entry.shortDef)}</p>` : ''}
         ${entry.senses.length > 0 ? this.renderSenseTree(entry.senses) : ''}
@@ -143,6 +156,19 @@ export class DictEntry extends HTMLElement {
         }
       });
     });
+
+    const bookmarkBtn = this._shadow.querySelector('.bookmark-btn');
+    if (bookmarkBtn) {
+      bookmarkBtn.addEventListener('click', () => {
+        if (!this._entry) return;
+        const eventName = this._bookmarked ? 'bookmark-remove' : 'bookmark-add';
+        this.dispatchEvent(new CustomEvent(eventName, {
+          detail: { lemma: this._entry.lemma },
+          bubbles: true,
+          composed: true,
+        }));
+      });
+    }
   }
 
   private escapeHtml(text: string): string {
@@ -199,6 +225,38 @@ export class DictEntry extends HTMLElement {
       text-transform: uppercase;
       letter-spacing: 0.05em;
       vertical-align: middle;
+    }
+
+    .bookmark-btn {
+      display: inline-flex;
+      align-items: center;
+      margin-left: auto;
+      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+      font-size: var(--text-sm, 0.875rem);
+      font-family: inherit;
+      background: none;
+      border: 1px solid var(--color-border, #dee2e6);
+      border-radius: var(--radius-sm, 0.25rem);
+      cursor: pointer;
+      color: var(--color-text-muted, #6c757d);
+      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease);
+      min-height: var(--tap-target-min, 44px);
+      min-width: var(--tap-target-min, 44px);
+    }
+
+    .bookmark-btn:hover,
+    .bookmark-btn:focus-visible {
+      background: var(--color-surface-hover, #f1f3f5);
+      border-color: var(--color-gold, #f59f00);
+      color: var(--color-gold, #f59f00);
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: 2px;
+    }
+
+    .bookmark-btn.bookmarked {
+      color: var(--color-gold, #f59f00);
+      border-color: var(--color-gold, #f59f00);
+      background: var(--color-gold-bg, #fff9db);
     }
 
     .short-def {

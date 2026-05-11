@@ -11,6 +11,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // We test the worker's behavior by simulating its message handling.
 // The worker posts messages via self.postMessage, which we mock here.
 
+/** Helper to flush the microtask queue so the async onmessage handler completes. */
+const flush = () => new Promise(r => setTimeout(r, 0));
+
 describe('db-worker message dispatch', () => {
   let postMessageSpy: ReturnType<typeof vi.fn>;
   let originalPostMessage: typeof globalThis.postMessage;
@@ -26,20 +29,27 @@ describe('db-worker message dispatch', () => {
     // Reset module state by re-importing
     vi.resetModules();
 
-    // Mock sqlite3InitModule to simulate a pending initialization
+    // Mock sqlite3InitModule to resolve but throw during init (simulates failed init)
     vi.doMock('@sqlite.org/sqlite-wasm', () => ({
-      default: () => new Promise(() => {
-        // Never resolves — simulates pending init
+      default: () => Promise.resolve({
+        oo1: {
+          OpfsDb: class { constructor() { throw new Error('OPFS not available'); } },
+          DB: class { constructor() { throw new Error('DB init failed'); } },
+        },
+        opfs: false,
       }),
     }));
 
     // Import the worker module (triggers initialization)
     await import('./db-worker');
+    // Wait for init to complete (it will fail, setting initError)
+    await new Promise(resolve => setTimeout(resolve, 10));
 
     // Simulate a status message
     const statusRequest = { id: 'test-1', type: 'status' as const };
     const handler = (globalThis as unknown as { onmessage: (e: MessageEvent) => void }).onmessage;
     handler(new MessageEvent('message', { data: statusRequest }));
+    await flush();
 
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -56,17 +66,24 @@ describe('db-worker message dispatch', () => {
   it('should return error for non-status requests when not initialized', async () => {
     vi.resetModules();
 
+    // Mock sqlite3InitModule to resolve but throw during init
     vi.doMock('@sqlite.org/sqlite-wasm', () => ({
-      default: () => new Promise(() => {
-        // Never resolves
+      default: () => Promise.resolve({
+        oo1: {
+          OpfsDb: class { constructor() { throw new Error('OPFS not available'); } },
+          DB: class { constructor() { throw new Error('DB init failed'); } },
+        },
+        opfs: false,
       }),
     }));
 
     await import('./db-worker');
+    await new Promise(resolve => setTimeout(resolve, 10));
 
     const searchRequest = { id: 'test-2', type: 'search' as const, query: 'logos' };
     const handler = (globalThis as unknown as { onmessage: (e: MessageEvent) => void }).onmessage;
     handler(new MessageEvent('message', { data: searchRequest }));
+    await flush();
 
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -124,6 +141,7 @@ describe('db-worker message dispatch', () => {
     for (const msg of messageTypes) {
       postMessageSpy.mockClear();
       handler(new MessageEvent('message', { data: msg }));
+      await flush();
       expect(postMessageSpy).toHaveBeenCalledTimes(1);
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe(msg.id);
@@ -134,15 +152,24 @@ describe('db-worker message dispatch', () => {
   it('should preserve request id in responses', async () => {
     vi.resetModules();
 
+    // Mock sqlite3InitModule to resolve but throw during init
     vi.doMock('@sqlite.org/sqlite-wasm', () => ({
-      default: () => new Promise(() => {}),
+      default: () => Promise.resolve({
+        oo1: {
+          OpfsDb: class { constructor() { throw new Error('OPFS not available'); } },
+          DB: class { constructor() { throw new Error('DB init failed'); } },
+        },
+        opfs: false,
+      }),
     }));
 
     await import('./db-worker');
+    await new Promise(resolve => setTimeout(resolve, 10));
 
     const handler = (globalThis as unknown as { onmessage: (e: MessageEvent) => void }).onmessage;
     const uniqueId = 'unique-request-id-12345';
     handler(new MessageEvent('message', { data: { id: uniqueId, type: 'status' } }));
+    await flush();
 
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({ id: uniqueId })
@@ -206,6 +233,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's1', type: 'search', query: '' },
       }));
+      await flush();
 
       expect(postMessageSpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -224,6 +252,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's2', type: 'search', query: '   ' },
       }));
+      await flush();
 
       expect(postMessageSpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -249,6 +278,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's3', type: 'search', query: 'λόγος' },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const response = postMessageSpy.mock.calls[0][0];
@@ -267,6 +297,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's4', type: 'search', query: 'logos' },
       }));
+      await flush();
 
       // The exec should be called with a normalized Greek query
       expect(mockDb.exec).toHaveBeenCalled();
@@ -285,6 +316,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's5', type: 'search', query: 'λόγος', limit: 10 },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const call = mockDb.exec.mock.calls[0];
@@ -300,6 +332,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's6', type: 'search', query: 'λόγος' },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const call = mockDb.exec.mock.calls[0];
@@ -324,6 +357,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's7', type: 'search', query: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('results');
@@ -365,6 +399,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'sug1', type: 'search', query: 'λογοσ' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('sug1');
@@ -389,6 +424,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'sug2', type: 'search', query: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('results');
@@ -430,6 +466,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'sug3', type: 'search', query: 'ανθ' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('results');
@@ -464,6 +501,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'sug4', type: 'search', query: 'ξξξ' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('results');
@@ -506,6 +544,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'sug5', type: 'search', query: 'λεξ' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('results');
@@ -548,6 +587,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 's8', type: 'search', query: 'λόγος' },
       }));
+      await flush();
 
       // Should have been called twice: first FTS5 (fails), then LIKE (succeeds)
       expect(db.exec).toHaveBeenCalledTimes(2);
@@ -564,6 +604,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'l1', type: 'lookup', lemma: 'nonexistent' },
       }));
+      await flush();
 
       expect(postMessageSpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -593,6 +634,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'l2', type: 'lookup', lemma: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('l2');
@@ -612,6 +654,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'l3', type: 'lookup', lemma: 'λόγος' },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       // Find the call that contains the lookup query
@@ -633,6 +676,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'a1', type: 'autocomplete', prefix: '' },
       }));
+      await flush();
 
       expect(postMessageSpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -656,6 +700,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'a2', type: 'autocomplete', prefix: 'λο' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('a2');
@@ -669,6 +714,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'a3', type: 'autocomplete', prefix: 'lo' },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const call = mockDb.exec.mock.calls[0];
@@ -685,6 +731,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'a4', type: 'autocomplete', prefix: 'λο' },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const call = mockDb.exec.mock.calls[0];
@@ -700,6 +747,7 @@ describe('db-worker search handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'a5', type: 'autocomplete', prefix: 'λο', limit: 5 },
       }));
+      await flush();
 
       expect(mockDb.exec).toHaveBeenCalled();
       const call = mockDb.exec.mock.calls[0];
@@ -710,6 +758,7 @@ describe('db-worker search handlers', () => {
     });
   });
 });
+
 
 describe('parseParseCode', () => {
   // Import the function directly for unit testing
@@ -887,6 +936,7 @@ describe('parseParseCode', () => {
   });
 });
 
+
 describe('db-worker morphology handler', () => {
   let postMessageSpy: ReturnType<typeof vi.fn>;
   let mockDb: {
@@ -940,6 +990,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm1', type: 'morphology', form: '' },
     }));
+    await flush();
 
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -957,6 +1008,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm2', type: 'morphology', form: '   ' },
     }));
+    await flush();
 
     expect(postMessageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -973,6 +1025,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm3', type: 'morphology', form: 'ξξξξ' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.id).toBe('m3');
@@ -990,6 +1043,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm4', type: 'morphology', form: 'λόγων' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.id).toBe('m4');
@@ -1018,6 +1072,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm5', type: 'morphology', form: 'ἔλεγον' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.type).toBe('morphology');
@@ -1034,6 +1089,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm6', type: 'morphology', form: 'λόγων' },
     }));
+    await flush();
 
     expect(mockDb.exec).toHaveBeenCalled();
     const call = mockDb.exec.mock.calls[0];
@@ -1050,6 +1106,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm7', type: 'morphology', form: 'logon' },
     }));
+    await flush();
 
     expect(mockDb.exec).toHaveBeenCalled();
     const call = mockDb.exec.mock.calls[0];
@@ -1066,6 +1123,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm8', type: 'morphology', form: 'λόγῳ' },
     }));
+    await flush();
 
     expect(mockDb.exec).toHaveBeenCalled();
     const call = mockDb.exec.mock.calls[0];
@@ -1085,6 +1143,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm9', type: 'morphology', form: 'λόγου' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.type).toBe('morphology');
@@ -1119,6 +1178,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm10', type: 'morphology', form: 'λόγων' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.id).toBe('m10');
@@ -1136,6 +1196,7 @@ describe('db-worker morphology handler', () => {
     handler(new MessageEvent('message', {
       data: { id: 'm11', type: 'morphology', form: 'λύσω' },
     }));
+    await flush();
 
     const response = postMessageSpy.mock.calls[0][0];
     expect(response.analyses[0].parsing).toEqual({
@@ -1203,6 +1264,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'h1', type: 'history.add', query: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('h1');
@@ -1216,6 +1278,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'h2', type: 'history.add', query: 'test query' },
       }));
+      await flush();
 
       // Find the INSERT call
       const insertCall = mockDb.exec.mock.calls.find(
@@ -1233,6 +1296,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'h3', type: 'history.add', query: 'new query' },
       }));
+      await flush();
 
       // Find the DELETE call that enforces the cap
       const deleteCall = mockDb.exec.mock.calls.find(
@@ -1251,6 +1315,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'h4', type: 'history.add', query: 'fail' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('h4');
@@ -1277,6 +1342,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'hl1', type: 'history.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('hl1');
@@ -1292,6 +1358,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'hl2', type: 'history.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('hl2');
@@ -1305,6 +1372,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'hl3', type: 'history.list' },
       }));
+      await flush();
 
       const selectCall = mockDb.exec.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('SELECT id, query, timestamp FROM history')
@@ -1321,6 +1389,7 @@ describe('db-worker history handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'hl4', type: 'history.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('hl4');
@@ -1329,6 +1398,7 @@ describe('db-worker history handlers', () => {
     });
   });
 });
+
 
 describe('db-worker bookmark handlers', () => {
   let postMessageSpy: ReturnType<typeof vi.fn>;
@@ -1384,6 +1454,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'b1', type: 'bookmark.add', lemma: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('b1');
@@ -1397,6 +1468,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'b2', type: 'bookmark.add', lemma: 'λόγος' },
       }));
+      await flush();
 
       const insertCall = mockDb.exec.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('INSERT OR IGNORE INTO bookmarks')
@@ -1414,6 +1486,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'b3', type: 'bookmark.add', lemma: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('bookmarks');
@@ -1429,6 +1502,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'b4', type: 'bookmark.add', lemma: 'fail' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('b4');
@@ -1450,6 +1524,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'br1', type: 'bookmark.remove', lemma: 'λόγος' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('br1');
@@ -1463,6 +1538,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'br2', type: 'bookmark.remove', lemma: 'ἄνθρωπος' },
       }));
+      await flush();
 
       const deleteCall = mockDb.exec.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('DELETE FROM bookmarks WHERE lemma = ?')
@@ -1478,6 +1554,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'br3', type: 'bookmark.remove', lemma: 'nonexistent' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.type).toBe('bookmarks');
@@ -1492,6 +1569,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'br4', type: 'bookmark.remove', lemma: 'fail' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('br4');
@@ -1517,6 +1595,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'bl1', type: 'bookmark.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('bl1');
@@ -1532,6 +1611,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'bl2', type: 'bookmark.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('bl2');
@@ -1545,6 +1625,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'bl3', type: 'bookmark.list' },
       }));
+      await flush();
 
       const selectCall = mockDb.exec.mock.calls.find(
         (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('SELECT id, lemma, timestamp FROM bookmarks')
@@ -1561,6 +1642,7 @@ describe('db-worker bookmark handlers', () => {
       handler(new MessageEvent('message', {
         data: { id: 'bl4', type: 'bookmark.list' },
       }));
+      await flush();
 
       const response = postMessageSpy.mock.calls[0][0];
       expect(response.id).toBe('bl4');
