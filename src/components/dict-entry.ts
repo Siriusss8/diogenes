@@ -116,14 +116,20 @@ export class DictEntry extends HTMLElement {
   private renderCitations(sense: Sense): string {
     return `
       <ul class="citations" aria-label="Citations">
-        ${sense.citations.map(c => `
+        ${sense.citations.map(c => {
+          // reference often contains the full citation (author + work + loc),
+          // so only show author/work separately if they aren't already in reference
+          const ref = c.reference || '';
+          const showAuthor = c.author && !ref.startsWith(c.author);
+          const showWork = c.work && !ref.includes(c.work);
+          return `
           <li class="citation">
-            <span class="citation-author">${this.escapeHtml(c.author)}</span>
-            <span class="citation-work">${this.escapeHtml(c.work)}</span>
-            <span class="citation-ref">${this.escapeHtml(c.reference)}</span>
+            ${showAuthor ? `<span class="citation-author">${this.escapeHtml(c.author)}</span>` : ''}
+            ${showWork ? `<span class="citation-work">${this.escapeHtml(c.work)}</span>` : ''}
+            <span class="citation-ref">${this.escapeHtml(ref)}</span>
             ${c.text ? `<q class="citation-text" lang="grc">${this.escapeHtml(c.text)}</q>` : ''}
-          </li>
-        `).join('')}
+          </li>`;
+        }).join('')}
       </ul>
     `;
   }

@@ -297,9 +297,12 @@ function handleSearch(id: string, query: string, limit?: number): WorkerResponse
        FROM entries e
        JOIN entries_fts f ON e.id = f.rowid
        WHERE entries_fts MATCH ?
-       ORDER BY rank
+       ORDER BY
+         CASE WHEN e.lemma_normalized = ? THEN 0 ELSE 1 END,
+         CASE WHEN substr(e.lemma_normalized, 1, 1) = substr(?, 1, 1) THEN 0 ELSE 1 END,
+         e.lemma_normalized
        LIMIT ?`,
-      { bind: [ftsQuery, searchLimit], returnValue: 'resultRows', rowMode: 'object' }
+      { bind: [ftsQuery, normalized, normalized, searchLimit], returnValue: 'resultRows', rowMode: 'object' }
     ) as Record<string, unknown>[];
 
     const entries = (rows ?? []).map(rowToEntry);
@@ -345,13 +348,26 @@ function handleSearch(id: string, query: string, limit?: number): WorkerResponse
  */
 function handleLookup(id: string, lemma: string): WorkerResponse {
   try {
-    const rows = db!.exec(
+    // Try exact lemma match first
+    let rows = db!.exec(
       `SELECT id, lemma, lemma_normalized, short_def, content, source
        FROM entries
        WHERE lemma = ?
        LIMIT 1`,
       { bind: [lemma], returnValue: 'resultRows', rowMode: 'object' }
     ) as Record<string, unknown>[];
+
+    // If not found, try normalized match (strips diacritics + ignores hyphens)
+    if (!rows || rows.length === 0) {
+      const normalized = normalizeGreek(lemma).replace(/-/g, '');
+      rows = db!.exec(
+        `SELECT id, lemma, lemma_normalized, short_def, content, source
+         FROM entries
+         WHERE REPLACE(lemma_normalized, '-', '') = ?
+         LIMIT 1`,
+        { bind: [normalized], returnValue: 'resultRows', rowMode: 'object' }
+      ) as Record<string, unknown>[];
+    }
 
     if (!rows || rows.length === 0) {
       return { id, type: 'entry', entry: null };

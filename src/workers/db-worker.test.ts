@@ -322,7 +322,7 @@ describe('db-worker search handlers', () => {
       const call = mockDb.exec.mock.calls[0];
       const bindArgs = call[1]?.bind ?? call[1];
       if (Array.isArray(bindArgs)) {
-        expect(bindArgs[1]).toBe(10);
+        expect(bindArgs[2]).toBe(10);
       }
     });
 
@@ -338,7 +338,7 @@ describe('db-worker search handlers', () => {
       const call = mockDb.exec.mock.calls[0];
       const bindArgs = call[1]?.bind ?? call[1];
       if (Array.isArray(bindArgs)) {
-        expect(bindArgs[1]).toBe(50);
+        expect(bindArgs[2]).toBe(50);
       }
     });
 
