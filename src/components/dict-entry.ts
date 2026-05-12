@@ -1,4 +1,5 @@
 import type { DictionaryEntry, Sense } from '@/types/index';
+import { LSJ_ABBREVS } from '@/lib/lsj-abbreviations';
 
 /**
  * `<dict-entry>` Web Component
@@ -15,6 +16,20 @@ import type { DictionaryEntry, Sense } from '@/types/index';
  *   el.entry = myDictionaryEntry;
  *   document.body.appendChild(el);
  */
+
+/** Common LSJ author/work abbreviations → expanded names (for tooltips). */
+
+
+/** Add tooltip to a citation reference string by wrapping known abbreviations in <abbr>. */
+function addCitationTooltips(text: string): string {
+  let result = text;
+  for (const [abbr, full] of Object.entries(LSJ_ABBREVS)) {
+    const escaped = abbr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp('(^|\\s)(' + escaped + ')(?=\\s|\\d|\\.|$)', 'g');
+    result = result.replace(regex, (_, pre, match) => `${pre}<abbr title="${full}">${match}</abbr>`);
+  }
+  return result;
+}
 export class DictEntry extends HTMLElement {
   private _entry: DictionaryEntry | null = null;
   private _bookmarked = false;
@@ -58,7 +73,7 @@ export class DictEntry extends HTMLElement {
     }
 
     const entry = this._entry;
-    const bookmarkLabel = this._bookmarked ? '★ Bookmarked' : '☆ Bookmark';
+    const bookmarkLabel = this._bookmarked ? '✦' : '✧';
     const bookmarkClass = this._bookmarked ? 'bookmark-btn bookmarked' : 'bookmark-btn';
     this._shadow.innerHTML = `
       <style>${DictEntry.styles}</style>
@@ -126,7 +141,7 @@ export class DictEntry extends HTMLElement {
           <li class="citation">
             ${showAuthor ? `<span class="citation-author">${this.escapeHtml(c.author)}</span>` : ''}
             ${showWork ? `<span class="citation-work">${this.escapeHtml(c.work)}</span>` : ''}
-            <span class="citation-ref">${this.escapeHtml(ref)}</span>
+            <span class="citation-ref">${addCitationTooltips(this.escapeHtml(ref))}</span>
             ${c.text ? `<q class="citation-text" lang="grc">${this.escapeHtml(c.text)}</q>` : ''}
           </li>`;
         }).join('')}
@@ -236,33 +251,40 @@ export class DictEntry extends HTMLElement {
     .bookmark-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       margin-left: auto;
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      font-size: var(--text-sm, 0.875rem);
+      padding: 0;
+      width: 36px;
+      height: 36px;
+      font-size: 1.2rem;
       font-family: inherit;
       background: none;
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-sm, 0.25rem);
+      border: none;
+      border-radius: var(--radius-full, 9999px);
       cursor: pointer;
       color: var(--color-text-muted, #6c757d);
-      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease);
+      opacity: 0.5;
+      transition: opacity var(--transition-normal, 300ms ease), color var(--transition-normal, 300ms ease), transform var(--transition-fast, 150ms ease);
       min-height: var(--tap-target-min, 44px);
       min-width: var(--tap-target-min, 44px);
     }
 
-    .bookmark-btn:hover,
+    .bookmark-btn:hover {
+      opacity: 1;
+      color: var(--color-primary, #d4a853);
+      transform: scale(1.1);
+    }
+
     .bookmark-btn:focus-visible {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-gold, #f59f00);
-      color: var(--color-gold, #f59f00);
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      opacity: 1;
+      outline: 2px solid var(--color-primary, #d4a853);
       outline-offset: 2px;
     }
 
     .bookmark-btn.bookmarked {
-      color: var(--color-gold, #f59f00);
-      border-color: var(--color-gold, #f59f00);
-      background: var(--color-gold-bg, #fff9db);
+      color: var(--color-primary, #d4a853);
+      opacity: 1;
+      text-shadow: 0 0 8px rgba(212, 168, 83, 0.4);
     }
 
     .short-def {
@@ -365,6 +387,17 @@ export class DictEntry extends HTMLElement {
       font-family: var(--font-greek, 'Noto Serif', serif);
       font-style: italic;
       margin-top: var(--space-1, 0.25rem);
+    }
+
+    abbr {
+      text-decoration: none;
+      border-bottom: 1px dotted var(--color-text-muted, #6c757d);
+      cursor: help;
+    }
+
+    abbr:hover {
+      color: var(--color-primary, #d4a853);
+      border-bottom-color: var(--color-primary, #d4a853);
     }
 
     .cross-refs {

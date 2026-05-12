@@ -184,18 +184,7 @@ export class VirtualKeyboard extends HTMLElement {
     }
 
     .toggle-btn {
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      font-size: var(--text-sm, 0.875rem);
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-md, 0.5rem);
-      background: var(--color-surface, #ffffff);
-      color: var(--color-text, #212529);
-      cursor: pointer;
-      min-height: var(--tap-target-min, 44px);
-      min-width: var(--tap-target-min, 44px);
-      transition: background var(--transition-fast, 150ms ease),
-                  border-color var(--transition-fast, 150ms ease);
+      display: none;
     }
 
     .toggle-btn:hover {

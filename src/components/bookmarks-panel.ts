@@ -51,8 +51,8 @@ export class BookmarksPanel extends HTMLElement {
   private render(): void {
     this._shadow.innerHTML = `
       <style>${BookmarksPanel.styles}</style>
-      <section class="bookmarks-panel" aria-label="Bookmarks">
-        <h2 class="panel-heading">Bookmarks</h2>
+      <section class="bookmarks-panel" aria-label="Saved entries">
+        <h2 class="panel-heading">Saved</h2>
         ${this.renderContent()}
       </section>
     `;
@@ -63,14 +63,14 @@ export class BookmarksPanel extends HTMLElement {
     if (!this._storageAvailable) {
       return `
         <div class="unavailable-message" role="alert">
-          <p>Bookmarks are unavailable. Local storage is not accessible in your browser.</p>
+          <p>Saved entries are unavailable. Local storage is not accessible in your browser.</p>
         </div>
       `;
     }
 
     if (this._items.length === 0) {
       return `
-        <p class="empty-message" role="status">No bookmarks</p>
+        <p class="empty-message" role="status">No saved entries</p>
       `;
     }
 

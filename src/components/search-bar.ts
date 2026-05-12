@@ -52,6 +52,28 @@ export class SearchBar extends HTMLElement {
     }
   }
 
+  /**
+   * Insert a character at the current cursor position in the internal input,
+   * then trigger the autocomplete logic as if the user typed it.
+   */
+  insertChar(char: string): void {
+    const input = this.inputEl;
+    if (!input) return;
+
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const value = input.value;
+
+    input.value = value.slice(0, start) + char + value.slice(end);
+
+    const newPos = start + char.length;
+    input.setSelectionRange(newPos, newPos);
+    input.focus();
+
+    // Trigger the same logic as user typing
+    this.handleInput();
+  }
+
   private get inputEl(): HTMLInputElement {
     return this._shadow.querySelector('#search-input') as HTMLInputElement;
   }

@@ -4,18 +4,27 @@ import './search-bar';
 import './search-results';
 import './dict-entry';
 import './bookmarks-panel';
+import './virtual-keyboard';
+import './morph-results';
+import './history-panel';
 import { SearchBar } from './search-bar';
 import { SearchResults } from './search-results';
 import { DictEntry } from './dict-entry';
 import { BookmarksPanel } from './bookmarks-panel';
+import { VirtualKeyboard } from './virtual-keyboard';
+import { MorphResults } from './morph-results';
+import { HistoryPanel } from './history-panel';
 
 /**
  * `<app-shell>` Web Component
  *
  * Top-level layout container that orchestrates:
  * - `<search-bar>` at the top
+ * - `<virtual-keyboard>` below the header (toggled)
  * - `<search-results>` panel (left on desktop, top on mobile)
  * - `<dict-entry>` panel (right on desktop, bottom on mobile)
+ * - `<morph-results>` in the entry panel (shown on zero dict results)
+ * - `<history-panel>` collapsible section
  *
  * Responsive layout:
  * - Mobile (< 768px): single column, stacked vertically
@@ -27,6 +36,8 @@ import { BookmarksPanel } from './bookmarks-panel';
  * - entry-select → set entry on dict-entry
  * - suggestion-select → trigger new search
  * - lookup-lemma → call searchEngine.lookupLemma() → set entry
+ * - key-press (virtual keyboard) → insertChar on search bar
+ * - history-select → trigger new search
  *
  * Properties:
  * - `searchEngine` (SearchEngine): Injected search engine for dependency injection
@@ -36,6 +47,8 @@ export class AppShell extends HTMLElement {
   private _searchEngine: SearchEngine | null = null;
   private _bookmarkedLemmas: Set<string> = new Set();
   private _bookmarksPanelVisible = false;
+  private _historyPanelVisible = false;
+  private _keyboardVisible = false;
 
   constructor() {
     super();
@@ -50,6 +63,7 @@ export class AppShell extends HTMLElement {
     this._searchEngine = value;
     if (value) {
       this.loadBookmarks();
+      this.loadHistory();
     }
   }
 
@@ -78,22 +92,59 @@ export class AppShell extends HTMLElement {
     return this._shadow.querySelector('.bookmarks-toggle') as HTMLButtonElement | null;
   }
 
+  private get virtualKeyboardEl(): VirtualKeyboard | null {
+    return this._shadow.querySelector('virtual-keyboard') as VirtualKeyboard | null;
+  }
+
+  private get morphResultsEl(): MorphResults | null {
+    return this._shadow.querySelector('morph-results') as MorphResults | null;
+  }
+
+  private get historyPanelEl(): HistoryPanel | null {
+    return this._shadow.querySelector('history-panel') as HistoryPanel | null;
+  }
+
+  private get historyToggleEl(): HTMLButtonElement | null {
+    return this._shadow.querySelector('.history-toggle') as HTMLButtonElement | null;
+  }
+
+  private get keyboardToggleEl(): HTMLButtonElement | null {
+    return this._shadow.querySelector('.keyboard-toggle') as HTMLButtonElement | null;
+  }
+
   private render(): void {
     this._shadow.innerHTML = `
       <style>${AppShell.styles}</style>
       <div class="app-shell">
         <header class="app-header">
+          <div class="app-brand" aria-hidden="true">
+            <span class="brand-delta">Δ</span>
+            <span class="brand-name">Diogenes</span>
+          </div>
           <search-bar></search-bar>
-          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section">☆ Bookmarks</button>
+          <button class="keyboard-toggle" aria-label="Toggle virtual keyboard" aria-expanded="${this._keyboardVisible}" aria-controls="keyboard-section">⌨</button>
+          <button class="history-toggle" aria-label="Toggle history panel" aria-expanded="${this._historyPanelVisible}" aria-controls="history-section">⟲ History</button>
+          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section">✧ Saved</button>
         </header>
+        <section id="keyboard-section" class="keyboard-section${this._keyboardVisible ? '' : ' hidden'}" aria-label="Virtual keyboard section">
+          <virtual-keyboard></virtual-keyboard>
+        </section>
+        <section id="history-section" class="history-section${this._historyPanelVisible ? '' : ' hidden'}" aria-label="History section">
+          <history-panel></history-panel>
+        </section>
         <section id="bookmarks-section" class="bookmarks-section${this._bookmarksPanelVisible ? '' : ' hidden'}" aria-label="Bookmarks section">
           <bookmarks-panel></bookmarks-panel>
         </section>
         <main class="app-main">
           <section class="results-panel" aria-label="Search results">
+            <div class="results-header">
+              <span class="results-title">Results</span>
+              <span class="results-count" id="results-count"></span>
+            </div>
             <search-results></search-results>
           </section>
           <section class="entry-panel" aria-label="Dictionary entry">
+            <morph-results class="hidden"></morph-results>
             <dict-entry></dict-entry>
           </section>
         </main>
@@ -107,6 +158,11 @@ export class AppShell extends HTMLElement {
     const dictEntry = this.dictEntryEl;
     const bookmarksPanel = this.bookmarksPanelEl;
     const bookmarksToggle = this.bookmarksToggleEl;
+    const virtualKeyboard = this.virtualKeyboardEl;
+    const morphResults = this.morphResultsEl;
+    const historyPanel = this.historyPanelEl;
+    const historyToggle = this.historyToggleEl;
+    const keyboardToggle = this.keyboardToggleEl;
 
     if (searchBar) {
       searchBar.addEventListener('search-submit', ((e: CustomEvent) => {
@@ -161,6 +217,39 @@ export class AppShell extends HTMLElement {
         this.toggleBookmarksPanel();
       });
     }
+
+    // Virtual keyboard: forward key-press to search bar
+    if (virtualKeyboard && searchBar) {
+      virtualKeyboard.addEventListener('key-press', ((e: CustomEvent) => {
+        searchBar.insertChar(e.detail.char);
+      }) as EventListener);
+    }
+
+    if (keyboardToggle) {
+      keyboardToggle.addEventListener('click', () => {
+        this.toggleKeyboard();
+      });
+    }
+
+    // Morph results: lookup lemma on click
+    if (morphResults) {
+      morphResults.addEventListener('lookup-lemma', ((e: CustomEvent) => {
+        this.handleLookupLemma(e.detail.lemma);
+      }) as EventListener);
+    }
+
+    // History panel: re-search on item click
+    if (historyPanel) {
+      historyPanel.addEventListener('history-select', ((e: CustomEvent) => {
+        this.handleSearch(e.detail.query);
+      }) as EventListener);
+    }
+
+    if (historyToggle) {
+      historyToggle.addEventListener('click', () => {
+        this.toggleHistoryPanel();
+      });
+    }
   }
 
   private async handleSearch(query: string): Promise<void> {
@@ -172,8 +261,80 @@ export class AppShell extends HTMLElement {
       if (searchResults) {
         searchResults.results = results;
       }
+
+      // Update result count
+      const countEl = this._shadow.getElementById('results-count');
+      if (countEl) {
+        countEl.textContent = results.length > 0 ? String(results.length) : '';
+      }
+
+      // If no dictionary results, try morphological analysis
+      if (results.length === 0) {
+        await this.handleMorphologyFallback(query);
+      } else {
+        // Hide morph results when we have dict results
+        this.hideMorphResults();
+      }
+
+      // Record in history
+      this.addToHistory(query);
     } catch {
       // Silently handle search errors — could add error UI in the future
+    }
+  }
+
+  private async handleMorphologyFallback(query: string): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const analyses = await this._searchEngine.analyzeMorphology(query);
+      const morphResults = this.morphResultsEl;
+      if (morphResults) {
+        if (analyses.length > 0) {
+          morphResults.analyses = analyses;
+          morphResults.classList.remove('hidden');
+        } else {
+          this.hideMorphResults();
+        }
+      }
+    } catch {
+      this.hideMorphResults();
+    }
+  }
+
+  private hideMorphResults(): void {
+    const morphResults = this.morphResultsEl;
+    if (morphResults) {
+      morphResults.classList.add('hidden');
+      morphResults.analyses = [];
+    }
+  }
+
+  private async addToHistory(query: string): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      await this._searchEngine.sendRaw({ type: 'history.add', query });
+      // Refresh history panel
+      await this.loadHistory();
+    } catch {
+      // Silently handle history errors
+    }
+  }
+
+  private async loadHistory(): Promise<void> {
+    if (!this._searchEngine) return;
+
+    try {
+      const response = await this._searchEngine.sendRaw({ type: 'history.list' });
+      if (response.type === 'history') {
+        const historyPanel = this.historyPanelEl;
+        if (historyPanel) {
+          historyPanel.items = response.items;
+        }
+      }
+    } catch {
+      // Silently handle history load errors
     }
   }
 
@@ -192,6 +353,7 @@ export class AppShell extends HTMLElement {
   }
 
   private handleEntrySelect(entry: DictionaryEntry): void {
+    this.hideMorphResults();
     const dictEntry = this.dictEntryEl;
     if (dictEntry) {
       dictEntry.entry = entry;
@@ -205,6 +367,7 @@ export class AppShell extends HTMLElement {
     try {
       const entry = await this._searchEngine.lookupLemma(lemma);
       if (entry) {
+        this.hideMorphResults();
         const dictEntry = this.dictEntryEl;
         if (dictEntry) {
           dictEntry.entry = entry;
@@ -244,6 +407,7 @@ export class AppShell extends HTMLElement {
     try {
       const entry = await this._searchEngine.lookupLemma(lemma);
       if (entry) {
+        this.hideMorphResults();
         const dictEntry = this.dictEntryEl;
         if (dictEntry) {
           dictEntry.entry = entry;
@@ -294,6 +458,44 @@ export class AppShell extends HTMLElement {
     }
   }
 
+  private toggleHistoryPanel(): void {
+    this._historyPanelVisible = !this._historyPanelVisible;
+
+    const section = this._shadow.querySelector('.history-section');
+    if (section) {
+      section.classList.toggle('hidden', !this._historyPanelVisible);
+    }
+
+    const toggle = this.historyToggleEl;
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(this._historyPanelVisible));
+    }
+  }
+
+  private toggleKeyboard(): void {
+    this._keyboardVisible = !this._keyboardVisible;
+
+    const section = this._shadow.querySelector('.keyboard-section');
+    if (section) {
+      section.classList.toggle('hidden', !this._keyboardVisible);
+    }
+
+    const toggle = this.keyboardToggleEl;
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(this._keyboardVisible));
+    }
+
+    // Directly show/hide the keyboard keys (bypass the component's internal toggle)
+    const vk = this.virtualKeyboardEl;
+    if (vk) {
+      if (this._keyboardVisible) {
+        vk.show();
+      } else {
+        vk.hide();
+      }
+    }
+  }
+
   private static readonly styles = `
     :host {
       display: block;
@@ -322,33 +524,107 @@ export class AppShell extends HTMLElement {
       gap: var(--space-4, 1rem);
     }
 
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2, 0.5rem);
+      flex-shrink: 0;
+    }
+
+    .brand-delta {
+      font-family: var(--font-greek);
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      line-height: 1;
+    }
+
+    .brand-name {
+      font-family: var(--font-greek);
+      font-size: 1rem;
+      font-weight: 400;
+      color: var(--color-text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    @media (max-width: 600px) {
+      .brand-name {
+        display: none;
+      }
+    }
+
     .app-header search-bar {
       flex: 1;
     }
 
+    .keyboard-toggle,
+    .history-toggle,
     .bookmarks-toggle {
       display: inline-flex;
       align-items: center;
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      gap: var(--space-2, 0.5rem);
+      padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
       font-size: var(--text-sm, 0.875rem);
-      font-family: inherit;
+      font-family: var(--font-ui);
+      font-weight: 400;
+      letter-spacing: 0.03em;
       background: none;
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-md, 0.5rem);
+      border: none;
+      border-left: 1px solid var(--color-border);
+      border-radius: 0;
       cursor: pointer;
-      color: var(--color-text-muted, #6c757d);
-      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease);
+      color: var(--color-text-muted);
+      opacity: 0.7;
+      transition: opacity var(--transition-normal), color var(--transition-normal);
       min-height: var(--tap-target-min, 44px);
       white-space: nowrap;
     }
 
-    .bookmarks-toggle:hover,
+    .keyboard-toggle:hover,
+    .history-toggle:hover,
+    .bookmarks-toggle:hover {
+      opacity: 1;
+      color: var(--color-primary);
+    }
+
+    .keyboard-toggle:focus-visible,
+    .history-toggle:focus-visible,
     .bookmarks-toggle:focus-visible {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-gold, #f59f00);
-      color: var(--color-gold, #f59f00);
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      opacity: 1;
+      color: var(--color-primary);
+      outline: 2px solid var(--color-primary);
       outline-offset: 2px;
+    }
+
+    .keyboard-section {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--color-bg-secondary);
+      border-top: 1px solid var(--color-border);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+      z-index: 1000;
+      max-height: 40vh;
+      overflow-y: auto;
+    }
+
+    .keyboard-section.hidden {
+      display: none;
+    }
+
+    .history-section {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg, 0.75rem);
+      margin-bottom: var(--space-4, 1rem);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .history-section.hidden {
+      display: none;
     }
 
     .bookmarks-section {
@@ -378,6 +654,36 @@ export class AppShell extends HTMLElement {
       overflow-y: auto;
       min-height: 200px;
       box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+      border-bottom: 1px solid var(--color-border);
+      flex-shrink: 0;
+    }
+
+    .results-title {
+      font-size: var(--text-xs, 0.75rem);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-text-muted);
+    }
+
+    .results-count {
+      font-size: var(--text-xs, 0.75rem);
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .results-panel search-results {
+      flex: 1;
+      overflow-y: auto;
     }
 
     .entry-panel {
@@ -387,6 +693,14 @@ export class AppShell extends HTMLElement {
       overflow-y: auto;
       min-height: 200px;
       box-shadow: var(--shadow-sm);
+    }
+
+    .entry-panel morph-results {
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .entry-panel morph-results.hidden {
+      display: none;
     }
 
     /* Desktop layout: side-by-side at ≥ 768px */
