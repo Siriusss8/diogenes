@@ -86,11 +86,18 @@ function rowToEntry(row: Record<string, unknown>): DictionaryEntry {
     // If content is not valid JSON, leave defaults
   }
 
+  let grammar: string | null = null;
+  try {
+    const parsed = JSON.parse(content);
+    if (typeof parsed.grammar === 'string') grammar = parsed.grammar;
+  } catch {}
+
   return {
     id: row.id as number,
     lemma: row.lemma as string,
     lemmaNormalized: row.lemma_normalized as string,
     shortDef: (row.short_def as string) ?? null,
+    grammar,
     senses,
     citations,
     crossRefs,
@@ -109,8 +116,9 @@ function normalizeQuery(query: string): string {
   // If input is Latin, convert to Greek first
   const greek = isGreekScript(trimmed) ? trimmed : toGreek(trimmed);
 
-  // Strip diacritics for accent-insensitive matching
-  return normalizeGreek(greek);
+  // Strip diacritics for accent-insensitive matching, and remove hyphens
+  // (LSJ headwords use hyphens to mark suffixes: τροφ-εῖα should match τροφεῖα)
+  return normalizeGreek(greek).replace(/-/g, '');
 }
 
 /**
@@ -291,7 +299,7 @@ function handleSearch(id: string, query: string, limit?: number): WorkerResponse
   try {
     // Use FTS5 MATCH with the normalized query.
     // Append * for prefix matching to improve recall.
-    const ftsQuery = normalized + '*';
+    const ftsQuery = normalized.replace(/-/g, '') + '*';
     const rows = db!.exec(
       `SELECT e.id, e.lemma, e.lemma_normalized, e.short_def, e.content, e.source
        FROM entries e

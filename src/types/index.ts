@@ -3,6 +3,7 @@ export interface DictionaryEntry {
   lemma: string;              // polytonic Greek headword
   lemmaNormalized: string;    // accent-stripped
   shortDef: string | null;    // one-line gloss
+  grammar: string | null;     // grammatical info (gender, declension, etc.)
   senses: Sense[];            // hierarchical sense tree
   citations: Citation[];
   crossRefs: string[];        // lemmas of cross-referenced entries

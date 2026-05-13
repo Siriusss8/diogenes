@@ -196,9 +196,10 @@ async function runSetup(engine: SearchEngine): Promise<void> {
         const workerBatch = batch.map((entry) => ({
           id: entry.id,
           lemma: entry.lemma,
-          lemmaNormalized: entry.lemmaNormalized,
+          lemmaNormalized: entry.lemmaNormalized.replace(/-/g, ""),
           shortDef: shortDefMap.get(entry.lemma) ?? entry.shortDef ?? null,
           content: JSON.stringify({
+            grammar: entry.grammar,
             senses: entry.senses,
             citations: entry.citations,
             crossRefs: entry.crossRefs,

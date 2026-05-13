@@ -83,6 +83,7 @@ export class DictEntry extends HTMLElement {
           <span class="source-badge" aria-label="Source: ${this.escapeHtml(entry.source)}">${this.escapeHtml(entry.source.toUpperCase())}</span>
           <button class="${bookmarkClass}" aria-label="${bookmarkLabel}" aria-pressed="${this._bookmarked}">${bookmarkLabel}</button>
         </header>
+        ${entry.grammar ? `<p class="entry-grammar" lang="grc" aria-label="Grammatical info">${this.escapeHtml(entry.grammar)}</p>` : ''}
         ${entry.shortDef ? `<p class="short-def" aria-label="Short definition">${this.escapeHtml(entry.shortDef)}</p>` : ''}
         ${entry.senses.length > 0 ? this.renderSenseTree(entry.senses) : ''}
         ${entry.crossRefs.length > 0 ? this.renderCrossRefs(entry.crossRefs) : ''}
@@ -315,6 +316,15 @@ export class DictEntry extends HTMLElement {
       color: var(--color-primary, #d4a853);
       opacity: 1;
       text-shadow: 0 0 8px rgba(212, 168, 83, 0.4);
+    }
+
+    .entry-grammar {
+      font-family: var(--font-greek, 'Cormorant Garamond', 'Noto Serif', serif);
+      font-style: italic;
+      font-size: var(--text-base, 1rem);
+      color: var(--color-text-secondary, #b8b2a8);
+      margin: 0 0 var(--space-3, 0.75rem) 0;
+      letter-spacing: 0.02em;
     }
 
     .short-def {
