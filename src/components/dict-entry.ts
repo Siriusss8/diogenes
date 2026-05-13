@@ -109,10 +109,9 @@ export class DictEntry extends HTMLElement {
         <details class="sense sense-level-${sense.level}" open>
           <summary>
             <span class="sense-label">${this.escapeHtml(sense.label)}</span>
-            <span class="sense-definition">${this.escapeHtml(sense.definition)}</span>
+            <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
           </summary>
           <div class="sense-content">
-            ${hasCitations ? this.renderCitations(sense) : ''}
             ${sense.subsenses.map(sub => this.renderSense(sub)).join('')}
           </div>
         </details>
@@ -122,8 +121,7 @@ export class DictEntry extends HTMLElement {
     return `
       <div class="sense sense-level-${sense.level}">
         <span class="sense-label">${this.escapeHtml(sense.label)}</span>
-        <span class="sense-definition">${this.escapeHtml(sense.definition)}</span>
-        ${hasCitations ? this.renderCitations(sense) : ''}
+        <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
       </div>
     `;
   }
@@ -149,12 +147,28 @@ export class DictEntry extends HTMLElement {
     `;
   }
 
+  /** Clean a cross-reference string: strip Greek/Latin punctuation, normalize whitespace. */
+  private cleanCrossRef(ref: string): string {
+    return ref
+      .replace(/[;·,.:!?\u037E]+$/g, '')  // strip trailing punctuation (incl. Greek question mark)
+      .replace(/^[;·,.:!?\u037E\s]+/, '') // strip leading punctuation
+      .trim();
+  }
+
   private renderCrossRefs(crossRefs: string[]): string {
+    // Clean each ref, deduplicate, and only keep single-word entries (multi-word phrases won't match a lemma)
+    const cleaned = crossRefs
+      .map(ref => this.cleanCrossRef(ref))
+      .filter(ref => ref.length > 0 && !ref.includes(' '));
+    const unique = Array.from(new Set(cleaned));
+
+    if (unique.length === 0) return '';
+
     return `
       <nav class="cross-refs" aria-label="Cross-references">
         <h2 class="cross-refs-heading">See also</h2>
         <ul class="cross-refs-list">
-          ${crossRefs.map(ref => `
+          ${unique.map(ref => `
             <li><a href="#" class="cross-ref-link" data-lemma="${this.escapeAttr(ref)}" lang="grc">${this.escapeHtml(ref)}</a></li>
           `).join('')}
         </ul>
@@ -196,6 +210,22 @@ export class DictEntry extends HTMLElement {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  /** Format a definition string, styling inline citations (‹...›) and quoted Greek («...»). */
+  private formatDefinition(text: string): string {
+    let html = this.escapeHtml(text);
+    // Style inline citations: ‹...› -> <cite>...</cite> with tooltips
+    html = html.replace(/\u2039([^\u203A]+)\u203A/g, (_match: string, inner: string) => {
+      return '<cite class="inline-cit">' + addCitationTooltips(inner) + '</cite>';
+    });
+    // Style quoted Greek: «...» -> <q>...</q>
+    html = html.replace(/\u00AB([^\u00BB]+)\u00BB/g, '<q class="greek-quote" lang="grc">$1</q>');
+    // Wrap remaining Greek Unicode text in styled span
+    html = html.replace(/([\u0370-\u03FF\u1F00-\u1FFF][\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F\s.,;:\-']+)/g, '<span class="greek-text" lang="grc">$1</span>');
+    // Apply abbreviation tooltips to visible citation text
+    html = addCitationTooltips(html);
+    return html;
   }
 
   private escapeAttr(text: string): string {
@@ -356,6 +386,22 @@ export class DictEntry extends HTMLElement {
 
     .sense-definition {
       color: var(--color-definition, #212529);
+    }
+
+    .sense-definition .inline-cit {
+      font-style: normal;
+      color: var(--color-citation, #8a8279);
+      opacity: 0.75;
+    }
+
+    .sense-definition .greek-quote,
+    .sense-definition .greek-text {
+      font-family: var(--font-greek, 'Cormorant Garamond', 'Noto Serif', serif);
+      font-style: normal;
+      font-size: inherit;
+      color: inherit;
+      opacity: 1;
+      quotes: none;
     }
 
     .citations {
