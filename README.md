@@ -27,11 +27,25 @@ On first visit, click **Start Setup** — this downloads ~50MB of lexicon data f
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start Vite dev server on port 5173 |
-| `npm run build` | Type-check and build for production |
+| `npm run build` | Build for production |
+| `npm run typecheck` | Run TypeScript type checking |
 | `npm run preview` | Preview the production build locally |
 | `npm test` | Run all unit and property tests (Vitest) |
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run test:e2e` | Run Playwright integration tests |
+
+## Production Deployment
+
+The application requires cross-origin isolation to access the Origin Private File System (OPFS) for its SQLite database. Your hosting environment must serve the following HTTP headers on **all responses**:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Without these headers, the browser will not enable cross-origin isolation and OPFS will not function. The application will display an error message if it detects that cross-origin isolation is not active.
+
+For static hosting platforms, configure these headers in your deployment settings (e.g., `_headers` file for Netlify/Cloudflare Pages, `vercel.json` for Vercel, or server configuration for nginx/Apache).
 
 ## Architecture
 

@@ -58,35 +58,6 @@ function morphAnalysisWithLemma(lemma: string): fc.Arbitrary<MorphAnalysis> {
     parsing: morphParsingArb,
   });
 }
-
-/**
- * Generate a list of MorphAnalysis objects with exactly N distinct lemmas.
- * Each lemma gets 1-3 analyses assigned to it.
- */
-function morphAnalysesWithNLemmas(n: number): fc.Arbitrary<MorphAnalysis[]> {
-  // Generate N distinct lemmas
-  return fc.array(greekStringArb, { minLength: n, maxLength: n })
-    .chain(lemmas => {
-      // Deduplicate: ensure we have exactly N distinct lemmas
-      const distinctLemmas = [...new Set(lemmas)];
-      if (distinctLemmas.length < n) {
-        // Pad with suffixed lemmas to ensure N distinct
-        while (distinctLemmas.length < n) {
-          const suffix = distinctLemmas.length.toString();
-          distinctLemmas.push(lemmas[0] + suffix);
-        }
-      }
-      const finalLemmas = distinctLemmas.slice(0, n);
-
-      // For each lemma, generate 1-3 analyses
-      const analysisArbs = finalLemmas.map(lemma =>
-        fc.array(morphAnalysisWithLemma(lemma), { minLength: 1, maxLength: 3 })
-      );
-
-      return fc.tuple(...analysisArbs).map(groups => groups.flat());
-    });
-}
-
 /**
  * Generate a list of MorphAnalysis with a random number of distinct lemmas (1-8).
  * Uses uniqueArray for lemmas to guarantee distinctness.

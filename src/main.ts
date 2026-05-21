@@ -277,6 +277,23 @@ function showApp(engine: SearchEngine): void {
  * and determine whether the setup phase is needed.
  */
 async function init(): Promise<void> {
+  if (!self.crossOriginIsolated) {
+    app.innerHTML = `
+      <div class="isolation-error" role="alert">
+        <h2>Cross-Origin Isolation Required</h2>
+        <p>This application requires cross-origin isolation to function.
+        The Origin Private File System (OPFS) used for the dictionary database
+        is not available without the required HTTP headers.</p>
+        <p>Please ensure your server sends the following headers:</p>
+        <ul>
+          <li><code>Cross-Origin-Opener-Policy: same-origin</code></li>
+          <li><code>Cross-Origin-Embedder-Policy: require-corp</code></li>
+        </ul>
+      </div>
+    `
+    return
+  }
+
   registerServiceWorker()
 
   const engine = createSearchEngine()

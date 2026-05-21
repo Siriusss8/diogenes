@@ -213,7 +213,6 @@ describe('HistoryPanel Web Component', () => {
     it('should have minimum 44px tap target on buttons', () => {
       const el = getComponent();
       el.items = [createHistoryItem()];
-      const button = el.shadowRoot!.querySelector('.history-button') as HTMLElement;
       // Check that min-height style is applied via CSS
       const styles = el.shadowRoot!.querySelector('style')!.textContent!;
       expect(styles).toContain('min-height: var(--tap-target-min, 44px)');

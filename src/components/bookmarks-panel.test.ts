@@ -72,7 +72,7 @@ describe('BookmarksPanel Web Component', () => {
       el.items = [];
       const emptyMsg = el.shadowRoot!.querySelector('.empty-message');
       expect(emptyMsg).not.toBeNull();
-      expect(emptyMsg!.textContent).toContain('No bookmarks');
+      expect(emptyMsg!.textContent).toContain('No saved entries');
     });
 
     it('should have role="status" on empty message', () => {
@@ -204,7 +204,7 @@ describe('BookmarksPanel Web Component', () => {
       const el = getComponent();
       el.items = [createBookmarkItem()];
       const section = el.shadowRoot!.querySelector('section');
-      expect(section!.getAttribute('aria-label')).toBe('Bookmarks');
+      expect(section!.getAttribute('aria-label')).toBe('Saved entries');
     });
 
     it('should have role="list" on the list container', () => {

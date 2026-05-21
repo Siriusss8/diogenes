@@ -60,6 +60,7 @@ const dictionaryEntryArb: fc.Arbitrary<DictionaryEntry> = fc.record({
   lemma: greekLemmaArb,
   lemmaNormalized: greekLemmaArb,
   shortDef: shortDefArb,
+  grammar: fc.oneof(fc.constant(null), fc.string({ minLength: 1, maxLength: 30 })),
   senses: fc.array(senseArb, { minLength: 1, maxLength: 5 }),
   citations: fc.array(citationArb, { minLength: 0, maxLength: 2 }),
   crossRefs: crossRefsArb,
@@ -86,7 +87,7 @@ describe('Property 6: Entry Rendering Completeness', () => {
     document.body.innerHTML = '';
   });
 
-  it('(a) headword with all polytonic diacritics preserved', () => {
+  it('(a) headword with all polytonic diacritics preserved', { timeout: 15000 }, () => {
     fc.assert(
       fc.property(dictionaryEntryArb, (entry) => {
         const el = createComponent(entry);

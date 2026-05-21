@@ -1,11 +1,32 @@
 {
   "name": "diogenes",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Offline-first Ancient Greek dictionary PWA powered by SQLite WASM and OPFS",
+  "author": "Siriusss8",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://github.com/Siriusss8/diogenes",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Siriusss8/diogenes.git"
+  },
+  "keywords": [
+    "greek",
+    "dictionary",
+    "offline",
+    "pwa",
+    "ancient-greek",
+    "lexicon"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
+    "build:sw": "workbox injectManifest workbox-config.cjs",
+    "typecheck": "tsc",
     "preview": "vite preview",
     "test": "vitest --run",
     "test:watch": "vitest",

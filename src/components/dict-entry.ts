@@ -113,6 +113,7 @@ export class DictEntry extends HTMLElement {
             <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
           </summary>
           <div class="sense-content">
+            ${hasCitations ? this.renderCitations(sense) : ''}
             ${sense.subsenses.map(sub => this.renderSense(sub)).join('')}
           </div>
         </details>
@@ -123,6 +124,7 @@ export class DictEntry extends HTMLElement {
       <div class="sense sense-level-${sense.level}">
         <span class="sense-label">${this.escapeHtml(sense.label)}</span>
         <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
+        ${hasCitations ? this.renderCitations(sense) : ''}
       </div>
     `;
   }

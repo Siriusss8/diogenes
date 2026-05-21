@@ -24,8 +24,6 @@ import { VirtualKeyboard } from './virtual-keyboard';
 import { BookmarksPanel } from './bookmarks-panel';
 import { HistoryPanel } from './history-panel';
 
-const TAP_TARGET_MIN = 44;
-
 function getShadow(el: HTMLElement): ShadowRoot {
   return el.shadowRoot!;
 }
@@ -87,7 +85,6 @@ describe('Accessibility Audit', () => {
       document.body.appendChild(el);
       const shadow = getShadow(el);
 
-      const input = shadow.querySelector('#search-input') as HTMLInputElement;
       const styles = shadow.querySelector('style')!.textContent!;
       expect(styles).toContain('min-height: var(--tap-target-min, 44px)');
     });
@@ -99,6 +96,7 @@ describe('Accessibility Audit', () => {
       lemma: 'λόγος',
       lemmaNormalized: 'λογος',
       shortDef: 'word, speech',
+      grammar: null,
       senses: [{ level: 1, label: 'I', definition: 'word', subsenses: [], citations: [] }],
       citations: [],
       crossRefs: [],
@@ -157,6 +155,7 @@ describe('Accessibility Audit', () => {
       lemma: 'λόγος',
       lemmaNormalized: 'λογος',
       shortDef: 'word, speech',
+      grammar: null,
       senses: [{ level: 1, label: 'I', definition: 'word', subsenses: [], citations: [] }],
       citations: [],
       crossRefs: ['λέγω'],
@@ -365,7 +364,7 @@ describe('Accessibility Audit', () => {
 
       const section = shadow.querySelector('section');
       expect(section).not.toBeNull();
-      expect(section!.getAttribute('aria-label')).toBe('Bookmarks');
+      expect(section!.getAttribute('aria-label')).toBe('Saved entries');
     });
 
     it('bookmark buttons have aria-label', () => {

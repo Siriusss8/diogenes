@@ -1,7 +1,22 @@
-NOTICE — Third-Party Data Sources and Licenses
-================================================
+NOTICE — Licensing and Third-Party Data Sources
+=================================================
 
-Diogenes incorporates data from the following third-party sources:
+Application License
+===================
+
+Diogenes is licensed under the GNU General Public License, version 2 or
+later (GPL-2.0-or-later), as specified in the LICENSE file at the root of
+this repository.
+
+Copyright (C) 2024-2025 Siriusss8
+
+
+Bundled Third-Party Data Sources
+=================================
+
+This application incorporates data from the following third-party sources.
+Each entry lists the data source name, its license identifier, and a
+statement of compatibility with GPL-2.0-or-later.
 
 
 1. Perseus Digital Library — LSJ Lexicon
@@ -11,6 +26,13 @@ Provider: Perseus Digital Library, Tufts University
 URL: https://github.com/PerseusDL/lexica
 License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC-BY-SA 3.0)
 License URL: https://creativecommons.org/licenses/by-sa/3.0/
+
+Compatibility: CC-BY-SA 3.0 is not GPL-compatible in the traditional
+software-license sense, but it applies here to data/content rather than
+code. The ShareAlike obligation means any redistribution of the lexicon
+data (or derivative works of it) must retain CC-BY-SA 3.0 terms and
+provide attribution. This imposes additional obligations beyond
+GPL-2.0-or-later for the data component specifically.
 
 The LSJ lexicon data is used to provide comprehensive dictionary entries
 including headwords, definitions, senses, citations, and cross-references.
@@ -23,6 +45,9 @@ Provider: helmadik
 URL: https://github.com/helmadik/shortdefs
 License: Public Domain
 
+Compatibility: Public Domain data is fully compatible with GPL-2.0-or-later
+and imposes no additional obligations.
+
 Short definitions are displayed as concise glosses at the top of each
 dictionary entry for quick reference.
 
@@ -34,6 +59,11 @@ Provider: Perseus Digital Library, Tufts University
 URL: https://github.com/PerseusDL/morpheus
 License: GNU General Public License v2.0 (GPL-2.0)
 License URL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Compatibility: GPL-2.0 is directly compatible with GPL-2.0-or-later. The
+morphological data compiled into the local database is a derived work of
+Morpheus and remains under GPL-2.0 terms. No additional obligations beyond
+those already imposed by the application's GPL-2.0-or-later license.
 
 Morpheus data is used to map inflected Greek word forms to their
 dictionary lemmas with full grammatical parsing information (part of

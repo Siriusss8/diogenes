@@ -26,6 +26,7 @@ function createMockEntry(overrides: Partial<DictionaryEntry> = {}): DictionaryEn
     lemma: 'λόγος',
     lemmaNormalized: 'λογος',
     shortDef: 'word, speech, reason',
+    grammar: null,
     senses: [{ level: 1, label: 'I', definition: 'word', subsenses: [], citations: [] }],
     citations: [],
     crossRefs: [],

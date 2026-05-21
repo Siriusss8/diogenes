@@ -9,6 +9,7 @@ function createEntry(overrides: Partial<DictionaryEntry> = {}): DictionaryEntry 
     lemma: 'λόγος',
     lemmaNormalized: 'λογος',
     shortDef: 'word, speech, account, reason',
+    grammar: null,
     senses: [{ level: 1, label: 'I', definition: 'word', subsenses: [], citations: [] }],
     citations: [],
     crossRefs: [],

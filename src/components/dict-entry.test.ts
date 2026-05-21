@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import type { DictionaryEntry, Sense } from '@/types/index';
+import { describe, it, expect, beforeEach } from 'vitest';
+import type { DictionaryEntry } from '@/types/index';
 import './dict-entry';
 import { DictEntry } from './dict-entry';
 
@@ -9,6 +9,7 @@ function createEntry(overrides: Partial<DictionaryEntry> = {}): DictionaryEntry 
     lemma: 'λόγος',
     lemmaNormalized: 'λογος',
     shortDef: 'word, speech, account, reason',
+    grammar: null,
     senses: [
       {
         level: 1,
