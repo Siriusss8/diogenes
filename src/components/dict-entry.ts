@@ -19,16 +19,37 @@ import { LSJ_ABBREVS } from '@/lib/lsj-abbreviations';
 
 /** Common LSJ author/work abbreviations → expanded names (for tooltips). */
 
+/**
+ * Abbreviation keys sorted longest-first so that compound abbreviations
+ * (e.g. "Ar.Pl.") are matched before their shorter prefixes ("Ar.").
+ * Computed once at module load.
+ */
+const SORTED_ABBREVS: ReadonlyArray<[string, string]> = Object.entries(LSJ_ABBREVS)
+  .sort((a, b) => b[0].length - a[0].length);
 
-/** Add tooltip to a citation reference string by wrapping known abbreviations in <abbr>. */
+/**
+ * A single combined regex of all abbreviation keys (longest-first), wrapped
+ * with boundaries that prevent matching inside compound abbreviations:
+ *   - preceded by start-of-string or whitespace (not a letter or '.')
+ *   - followed by whitespace, a digit, or end-of-string (not another letter,
+ *     so the "E." inside "S.E." or the "Ar." inside "Ar.Pl." won't match)
+ * Using one pass over the text means we never re-scan text we've already
+ * wrapped in <abbr> markup.
+ */
+const ABBREV_REGEX = new RegExp(
+  '(^|\\s)(' +
+    SORTED_ABBREVS.map(([abbr]) => abbr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') +
+    ')(?=\\s|\\d|$)',
+  'g',
+);
+
+/** Add tooltips to a citation reference string by wrapping known abbreviations in <abbr>. */
 function addCitationTooltips(text: string): string {
-  let result = text;
-  for (const [abbr, full] of Object.entries(LSJ_ABBREVS)) {
-    const escaped = abbr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp('(^|\\s)(' + escaped + ')(?=\\s|\\d|\\.|$)', 'g');
-    result = result.replace(regex, (_, pre, match) => `${pre}<abbr title="${full}">${match}</abbr>`);
-  }
-  return result;
+  return text.replace(ABBREV_REGEX, (_match, pre: string, abbr: string) => {
+    const full = LSJ_ABBREVS[abbr];
+    if (!full) return `${pre}${abbr}`;
+    return `${pre}<abbr title="${full}">${abbr}</abbr>`;
+  });
 }
 export class DictEntry extends HTMLElement {
   private _entry: DictionaryEntry | null = null;

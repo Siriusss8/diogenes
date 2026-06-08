@@ -188,6 +188,67 @@ describe('DictEntry Web Component', () => {
     });
   });
 
+  describe('citation abbreviation tooltips', () => {
+    /** Build an entry with a single citation whose reference is `ref`. */
+    function entryWithRef(ref: string): DictionaryEntry {
+      return createEntry({
+        senses: [
+          {
+            level: 1,
+            label: 'I',
+            definition: 'sense',
+            subsenses: [],
+            citations: [{ author: '', work: '', reference: ref }],
+          },
+        ],
+      });
+    }
+
+    function refHtml(el: DictEntry): string {
+      return el.shadowRoot!.querySelector('.citation-ref')!.innerHTML;
+    }
+
+    it('wraps an unambiguous multi-letter abbreviation in <abbr>', () => {
+      const el = getComponent();
+      el.entry = entryWithRef('Hdt. 1.1');
+      const html = refHtml(el);
+      expect(html).toContain('<abbr title="Herodotus">Hdt.</abbr>');
+    });
+
+    it('does NOT expand ambiguous single-letter abbreviations like "R."', () => {
+      // "R." after a non-Plato author must not be blindly tooltipped as Republic.
+      const el = getComponent();
+      el.entry = entryWithRef('Paul.Al. R. 3');
+      const html = refHtml(el);
+      expect(html).not.toContain('Republic');
+      expect(html).not.toContain('<abbr title="Republic"');
+    });
+
+    it('does not expand single-letter "P." as Pythian Odes', () => {
+      const el = getComponent();
+      el.entry = entryWithRef('S.E. P. 3.245');
+      const html = refHtml(el);
+      expect(html).not.toContain('Pythian');
+    });
+
+    it('does not match an abbreviation embedded in a compound (S.E.)', () => {
+      // The "E." inside "S.E." (Sextus Empiricus) must not become "Euripides".
+      const el = getComponent();
+      el.entry = entryWithRef('S.E. 3.245');
+      const html = refHtml(el);
+      expect(html).not.toContain('Euripides');
+    });
+
+    it('prefers the longest matching abbreviation (Ar.Pl. over Ar.)', () => {
+      const el = getComponent();
+      el.entry = entryWithRef('Ar.Pl. 100');
+      const html = refHtml(el);
+      // Should tooltip the whole "Ar.Pl." as Plutus, not "Ar." as Aristophanes.
+      expect(html).toContain('<abbr title="Plutus">Ar.Pl.</abbr>');
+      expect(html).not.toContain('<abbr title="Aristophanes">');
+    });
+  });
+
   describe('cross-references', () => {
     it('should render cross-references as clickable links', () => {
       const el = getComponent();
