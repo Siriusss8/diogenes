@@ -2,7 +2,7 @@ import './styles/theme.css'
 import './style.css'
 import { createSearchEngine } from './lib/search-engine'
 import type { SearchEngine } from './lib/search-engine'
-import { SOURCE_URLS, getLSJFileUrls } from './lib/download-manager'
+import { SOURCE_URLS, getLSJFileUrls, resolveSourceUrl } from './lib/download-manager'
 import { parseLSJStream } from './lib/parsers/lsj-parser'
 import { parseShortdefs } from './lib/parsers/shortdefs-parser'
 import type { DictionaryEntry } from './types/index'
@@ -33,7 +33,18 @@ async function downloadSource(
 ): Promise<Uint8Array> {
   const response = await fetch(url)
   if (!response.ok) {
-    throw new Error(`Download failed: HTTP ${response.status}`)
+    throw new Error(`Download failed: HTTP ${response.status} for ${url}`)
+  }
+
+  // Guard against SPA/HTML fallbacks: a static host may return index.html
+  // (HTTP 200) for an unknown path instead of a 404. That would silently
+  // feed HTML to the XML/TSV parsers and produce zero entries.
+  const contentType = response.headers.get('Content-Type') ?? ''
+  if (contentType.includes('text/html')) {
+    throw new Error(
+      `Download for ${url} returned HTML (Content-Type: ${contentType}). ` +
+      `The data source path may be misconfigured for this environment.`
+    )
   }
 
   const contentLength = response.headers.get('Content-Length')
@@ -130,7 +141,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
           '',
           (i / lsjUrls.length) * 40,
         )
-        const data = await downloadSource(lsjUrls[i], (loaded, total) => {
+        const data = await downloadSource(resolveSourceUrl(lsjUrls[i]), (loaded, total) => {
           const kb = (loaded / 1024).toFixed(0)
           const filePct = total ? loaded / total : 0
           const overallPct = ((i + filePct) / lsjUrls.length) * 40
@@ -145,7 +156,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
 
       // Phase 2: Download shortdefs
       showProgress('Downloading short definitions...', '', 40)
-      const shortdefsData = await downloadSource(SOURCE_URLS.shortdefs, (loaded, total) => {
+      const shortdefsData = await downloadSource(resolveSourceUrl(SOURCE_URLS.shortdefs), (loaded, total) => {
         const kb = (loaded / 1024).toFixed(0)
         const pct = total ? 40 + (loaded / total) * 5 : 40
         showProgress('Downloading short definitions...', `${kb} KB downloaded`, pct)
