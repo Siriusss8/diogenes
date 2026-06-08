@@ -164,8 +164,8 @@ describe('Transliterator', () => {
 
   describe('normalizeGreek()', () => {
     it('should strip accents from Greek text', () => {
-      expect(normalizeGreek('λόγος')).toBe('λογος');
-      expect(normalizeGreek('ἄνθρωπος')).toBe('ανθρωπος');
+      expect(normalizeGreek('λόγος')).toBe('λογοσ');
+      expect(normalizeGreek('ἄνθρωπος')).toBe('ανθρωποσ');
     });
 
     it('should strip breathings', () => {
@@ -186,7 +186,7 @@ describe('Transliterator', () => {
     });
 
     it('should handle already normalized text', () => {
-      expect(normalizeGreek('λογος')).toBe('λογος');
+      expect(normalizeGreek('λογος')).toBe('λογοσ');
     });
 
     it('should handle text with multiple diacritics', () => {
@@ -196,7 +196,21 @@ describe('Transliterator', () => {
     });
 
     it('should preserve non-Greek characters', () => {
-      expect(normalizeGreek('λόγος 123')).toBe('λογος 123');
+      expect(normalizeGreek('λόγος 123')).toBe('λογοσ 123');
+    });
+
+    it('should fold final sigma to medial sigma', () => {
+      // Stored lemmas use final sigma (ς) at word end, but transliterated
+      // queries only ever produce medial sigma (σ). Folding makes them match.
+      expect(normalizeGreek('ἀνάβασις')).toBe('αναβασισ');
+      expect(normalizeGreek('ς')).toBe('σ');
+      // A query transliterated to medial sigma normalizes to the same value.
+      expect(normalizeGreek('ἀνάβασις'))
+        .toBe(normalizeGreek('αναβασισ'));
+    });
+
+    it('should fold lunate sigma to medial sigma', () => {
+      expect(normalizeGreek('ϲ')).toBe('σ');
     });
   });
 
@@ -212,7 +226,7 @@ describe('Transliterator', () => {
       const t = createTransliterator();
       expect(t.toGreek('logos')).toBe('λογοσ');
       expect(t.isGreekScript('λόγος')).toBe(true);
-      expect(t.normalizeGreek('λόγος')).toBe('λογος');
+      expect(t.normalizeGreek('λόγος')).toBe('λογοσ');
     });
   });
 });

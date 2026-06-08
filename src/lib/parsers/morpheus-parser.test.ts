@@ -207,9 +207,9 @@ describe('parseMorpheus', () => {
     expect(result[0].form).toBe('ἀγαθοῦ');
     expect(result[0].formNormalized).toBe('αγαθου');
     expect(result[1].form).toBe('εὐδαιμονίας');
-    expect(result[1].formNormalized).toBe('ευδαιμονιας');
+    expect(result[1].formNormalized).toBe('ευδαιμονιασ');
     expect(result[2].form).toBe('ψυχῆς');
-    expect(result[2].formNormalized).toBe('ψυχης');
+    expect(result[2].formNormalized).toBe('ψυχησ');
   });
 
   it('returns empty array for empty input', () => {

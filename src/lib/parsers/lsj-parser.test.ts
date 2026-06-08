@@ -8,11 +8,11 @@ import {
 
 describe('normalizeLemma', () => {
   it('strips accents from polytonic Greek', () => {
-    expect(normalizeLemma('λόγος')).toBe('λογος');
+    expect(normalizeLemma('λόγος')).toBe('λογοσ');
   });
 
   it('strips breathings and accents', () => {
-    expect(normalizeLemma('ἄνθρωπος')).toBe('ανθρωπος');
+    expect(normalizeLemma('ἄνθρωπος')).toBe('ανθρωποσ');
   });
 
   it('strips circumflex and iota subscript', () => {
@@ -21,7 +21,7 @@ describe('normalizeLemma', () => {
   });
 
   it('returns unchanged string for already normalized text', () => {
-    expect(normalizeLemma('λογος')).toBe('λογος');
+    expect(normalizeLemma('λογος')).toBe('λογοσ');
   });
 
   it('handles empty string', () => {
@@ -43,7 +43,7 @@ describe('parseEntry', () => {
     expect(entry).not.toBeNull();
     expect(entry!.id).toBe(1);
     expect(entry!.lemma).toBe('λόγος');
-    expect(entry!.lemmaNormalized).toBe('λογος');
+    expect(entry!.lemmaNormalized).toBe('λογοσ');
     expect(entry!.source).toBe('lsj');
     expect(entry!.shortDef).toBeNull();
     expect(entry!.senses).toHaveLength(1);

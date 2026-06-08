@@ -133,12 +133,20 @@ export function isGreekScript(input: string): boolean {
 }
 
 /**
- * Normalize Greek text by stripping all combining diacritical marks.
+ * Normalize Greek text by stripping all combining diacritical marks
+ * and folding sigma variants to a single form.
  * Uses Unicode NFD decomposition then removes combining characters (U+0300–U+036F).
+ * Final sigma (ς, U+03C2) and lunate sigma (ϲ, U+03F2) are folded to medial
+ * sigma (σ, U+03C3) so that words ending in sigma match regardless of which
+ * sigma form appears — transliterated input always produces medial sigma,
+ * while stored lemmas use final sigma at word end.
  * This is used for accent-insensitive search matching.
  */
 export function normalizeGreek(greek: string): string {
-  return greek.normalize('NFD').replace(/[\u0300-\u036F]/g, '');
+  return greek
+    .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u03C2\u03F2]/g, '\u03C3');
 }
 
 /**

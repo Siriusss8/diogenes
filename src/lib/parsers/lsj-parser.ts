@@ -12,11 +12,17 @@
 import type { Citation, DictionaryEntry, Sense } from '@/types/index';
 
 /**
- * Normalize a Greek string by stripping all combining diacritical marks.
+ * Normalize a Greek string by stripping all combining diacritical marks
+ * and folding sigma variants to a single form.
  * Uses Unicode NFD decomposition then removes combining characters (U+0300–U+036F).
+ * Final sigma (ς) and lunate sigma (ϲ) are folded to medial sigma (σ)
+ * so stored lemmas match transliterated search queries (which emit medial sigma).
  */
 export function normalizeLemma(greek: string): string {
-  return greek.normalize('NFD').replace(/[\u0300-\u036F]/g, '');
+  return greek
+    .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[\u03C2\u03F2]/g, '\u03C3');
 }
 
 /**
