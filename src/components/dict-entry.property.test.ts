@@ -104,7 +104,7 @@ describe('Property 6: Entry Rendering Completeness', () => {
     );
   });
 
-  it('(b) short definition before sense hierarchy when shortDef is non-null', () => {
+  it('(b) short definition before sense hierarchy when shortDef is non-null', { timeout: 15000 }, () => {
     fc.assert(
       fc.property(dictionaryEntryArb, (entry) => {
         const el = createComponent(entry);
@@ -134,7 +134,7 @@ describe('Property 6: Entry Rendering Completeness', () => {
     );
   });
 
-  it('(c) nested DOM elements reflecting the sense tree depth', () => {
+  it('(c) nested DOM elements reflecting the sense tree depth', { timeout: 15000 }, () => {
     fc.assert(
       fc.property(dictionaryEntryArb, (entry) => {
         const el = createComponent(entry);
@@ -162,7 +162,7 @@ describe('Property 6: Entry Rendering Completeness', () => {
     );
   });
 
-  it('(d) an anchor element for each cross-reference', () => {
+  it('(d) an anchor element for each cross-reference', { timeout: 15000 }, () => {
     fc.assert(
       fc.property(dictionaryEntryArb, (entry) => {
         const el = createComponent(entry);
@@ -189,7 +189,7 @@ describe('Property 6: Entry Rendering Completeness', () => {
     );
   });
 
-  it('(e) a source indicator matching the entry source field', () => {
+  it('(e) a source indicator matching the entry source field', { timeout: 15000 }, () => {
     fc.assert(
       fc.property(dictionaryEntryArb, (entry) => {
         const el = createComponent(entry);

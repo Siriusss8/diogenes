@@ -1,6 +1,6 @@
 # Diogenes
 
-An offline-first Ancient Greek dictionary that runs entirely in the browser. Compiles the full LSJ (Liddell-Scott-Jones) lexicon, short definitions, and morphological data into a local SQLite database during a one-time setup. After that, all lookups work offline with sub-100ms response times.
+An offline-first Ancient Greek dictionary that runs entirely in the browser. Compiles the full LSJ (Liddell-Scott-Jones) lexicon and short definitions into a local SQLite database during a one-time setup. After that, all lookups work offline with sub-100ms response times.
 
 ## Quick Start
 
@@ -14,7 +14,7 @@ npm run dev
 
 Open http://localhost:5173 in Chrome or Edge (Firefox doesn't support OPFS in workers yet).
 
-On first visit, click **Start Setup** — this downloads ~50MB of lexicon data from GitHub, parses it, and builds the local database. Takes 2-5 minutes depending on your connection. After that, the dictionary loads instantly on every visit.
+On first visit, click **Start Setup** — this downloads ~100MB of lexicon data from GitHub, parses it, and builds the local database. Takes 2-5 minutes depending on your connection. After that, the dictionary loads instantly on every visit.
 
 ## Requirements
 
@@ -40,12 +40,22 @@ The application requires cross-origin isolation to access the Origin Private Fil
 
 ```
 Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Embedder-Policy: credentialless
 ```
 
 Without these headers, the browser will not enable cross-origin isolation and OPFS will not function. The application will display an error message if it detects that cross-origin isolation is not active.
 
-For static hosting platforms, configure these headers in your deployment settings (e.g., `_headers` file for Netlify/Cloudflare Pages, `vercel.json` for Vercel, or server configuration for nginx/Apache).
+### Cloudflare Pages (recommended)
+
+The repository includes a `_headers` file and GitHub Actions workflow for automatic deployment to Cloudflare Pages:
+
+1. Create a Cloudflare Pages project named `diogenes`
+2. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository secrets
+3. Push to `main` — the workflow handles build and deploy
+
+### Other platforms
+
+For other static hosts, configure the COOP/COEP headers in your deployment settings (e.g., `_headers` file for Netlify, `vercel.json` for Vercel, or server configuration for nginx/Apache).
 
 ## Architecture
 
@@ -73,7 +83,7 @@ Browser (Main Thread)          Web Worker
 
 ## How It Works
 
-1. **Setup phase** (one-time): Downloads LSJ XML (27 files from Perseus Digital Library), short definitions (helmadik/shortdefs), parses them, and bulk-inserts into SQLite via the worker.
+1. **Setup phase** (one-time): Downloads LSJ XML (27 files from Perseus Digital Library) and short definitions (helmadik/shortdefs), parses them, and bulk-inserts into SQLite via the worker.
 
 2. **Runtime**: All queries go through `postMessage` to the Web Worker, which runs SQL against the local database. Results come back in <100ms.
 
@@ -96,6 +106,7 @@ src/
 ├── lib/
 │   ├── search-engine.ts    # Worker proxy (client-side)
 │   ├── transliterator.ts   # Latin → Greek conversion
+│   ├── lsj-abbreviations.ts # LSJ citation abbreviation expansion
 │   ├── db-schema.ts        # SQLite schema definitions
 │   ├── db-builder.ts       # Setup pipeline orchestrator
 │   ├── db-inserter.ts      # Bulk insert logic
@@ -121,7 +132,7 @@ src/
 
 | Source | License | Description |
 |--------|---------|-------------|
-| [Perseus LSJ](https://github.com/gcelano/LSJ_GreekUnicode) | CC-BY-SA 4.0 | Full Liddell-Scott-Jones Greek-English Lexicon |
+| [Perseus LSJ](https://github.com/gcelano/LSJ_GreekUnicode) | CC-BY-SA 3.0 | Full Liddell-Scott-Jones Greek-English Lexicon |
 | [helmadik/shortdefs](https://github.com/helmadik/shortdefs) | Public Domain | Concise English glosses for Greek headwords |
 | [Morpheus](https://github.com/PerseusDL/morpheus) | GPL 2.0 | Morphological analysis data |
 
@@ -133,9 +144,9 @@ See the [NOTICE](./NOTICE) file for full licensing details.
 
 OPFS requires the page to be cross-origin isolated. The Vite config sets:
 - `Cross-Origin-Opener-Policy: same-origin`
-- `Cross-Origin-Embedder-Policy: require-corp`
+- `Cross-Origin-Embedder-Policy: credentialless`
 
-This means cross-origin fetches are blocked. During development, downloads are proxied through Vite (`/proxy/github/...` → `raw.githubusercontent.com`).
+The `credentialless` policy (vs. `require-corp`) allows cross-origin fetches during the setup phase while still enabling cross-origin isolation for OPFS access.
 
 ### Browser Compatibility
 
@@ -154,7 +165,7 @@ To clear the database and re-run setup:
 ## Testing
 
 ```bash
-# Run all 589 unit + property tests
+# Run all unit + property tests
 npm test
 
 # Run in watch mode during development
