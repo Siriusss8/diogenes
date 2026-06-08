@@ -32,7 +32,7 @@ On first visit, click **Start Setup** — this downloads ~100MB of lexicon data 
 
 ### Requirements
 
-- **Node.js** 18+
+- **Node.js** 22+
 - **npm** 9+
 - **Browser**: Chrome 102+ or Edge 102+ (requires OPFS support in dedicated workers)
 
