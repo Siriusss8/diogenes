@@ -21,10 +21,14 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Pin npm to match lockfile
-        run: npm install -g npm@11
-
-      - run: npm ci
+      - name: Install dependencies
+        # Use `npm install` rather than `npm ci`: a transitive optional
+        # dependency (@emnapi/* via @napi-rs/wasm-runtime, pulled in by
+        # rolldown's wasm fallback binding) uses floating semver ranges that
+        # resolve to different patch versions across platforms/npm versions.
+        # `npm ci`'s strict lockfile validation fails on this drift even though
+        # the packages are optional and unused on the Linux CI runner.
+        run: npm install --no-audit --no-fund
 
       - run: npm run typecheck
 
