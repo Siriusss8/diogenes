@@ -30,3 +30,9 @@ dist-ssr
 playwright-report/
 test-results/
 
+# Source lib directory is intentionally tracked.
+# Overrides a global gitignore `lib/` rule that would otherwise
+# exclude src/lib (application source, not build output).
+!src/lib/
+!src/lib/**
+
