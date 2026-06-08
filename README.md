@@ -2,7 +2,21 @@
 
 An offline-first Ancient Greek dictionary that runs entirely in the browser. Compiles the full LSJ (Liddell-Scott-Jones) lexicon and short definitions into a local SQLite database during a one-time setup. After that, all lookups work offline with sub-100ms response times.
 
-## Quick Start
+## Use It Now
+
+**👉 [Open Diogenes](https://diogenes-c2d.pages.dev)**
+
+No installation, no account, nothing to download manually. Just open the link in **Chrome or Edge**, click **Start Setup**, and wait a few minutes while the dictionary builds itself on your device.
+
+After that first setup, Diogenes works **completely offline** — on a plane, in a library basement, anywhere. Your device remembers it. You can even add it to your home screen like a regular app.
+
+> First visit downloads ~100MB of lexicon data and takes 2-5 minutes depending on your connection. This happens once.
+
+---
+
+## For Developers
+
+### Quick Start
 
 ```bash
 # Install dependencies
@@ -16,13 +30,13 @@ Open http://localhost:5173 in Chrome or Edge (Firefox doesn't support OPFS in wo
 
 On first visit, click **Start Setup** — this downloads ~100MB of lexicon data from GitHub, parses it, and builds the local database. Takes 2-5 minutes depending on your connection. After that, the dictionary loads instantly on every visit.
 
-## Requirements
+### Requirements
 
 - **Node.js** 18+
 - **npm** 9+
 - **Browser**: Chrome 102+ or Edge 102+ (requires OPFS support in dedicated workers)
 
-## Scripts
+### Scripts
 
 | Command | Description |
 |---------|-------------|
