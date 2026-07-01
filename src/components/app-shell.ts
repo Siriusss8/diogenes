@@ -122,9 +122,9 @@ export class AppShell extends HTMLElement {
             <span class="brand-name">Diogenes</span>
           </div>
           <search-bar></search-bar>
-          <button class="keyboard-toggle" aria-label="Toggle virtual keyboard" aria-expanded="${this._keyboardVisible}" aria-controls="keyboard-section">⌨</button>
-          <button class="history-toggle" aria-label="Toggle history panel" aria-expanded="${this._historyPanelVisible}" aria-controls="history-section">⟲ History</button>
-          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section">✧ Saved</button>
+          <button class="keyboard-toggle" aria-label="Toggle virtual keyboard" aria-expanded="${this._keyboardVisible}" aria-controls="keyboard-section"><span class="btn-icon" aria-hidden="true">⌨</span></button>
+          <button class="history-toggle" aria-label="Toggle history panel" aria-expanded="${this._historyPanelVisible}" aria-controls="history-section"><span class="btn-icon" aria-hidden="true">⟲</span><span class="btn-label">History</span></button>
+          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section"><span class="btn-icon" aria-hidden="true">✧</span><span class="btn-label">Saved</span></button>
         </header>
         <section id="keyboard-section" class="keyboard-section${this._keyboardVisible ? '' : ' hidden'}" aria-label="Virtual keyboard section">
           <virtual-keyboard></virtual-keyboard>
@@ -550,6 +550,29 @@ export class AppShell extends HTMLElement {
     @media (max-width: 600px) {
       .brand-name {
         display: none;
+      }
+
+      /* Prioritize search bar width on narrow screens: collapse the
+         History/Saved toggles to icon-only and tighten spacing. */
+      .app-header {
+        gap: var(--space-2, 0.5rem);
+      }
+
+      .btn-label {
+        display: none;
+      }
+
+      .keyboard-toggle,
+      .history-toggle,
+      .bookmarks-toggle {
+        gap: 0;
+        padding: var(--space-2, 0.5rem);
+        min-width: var(--tap-target-min, 44px);
+        justify-content: center;
+      }
+
+      .btn-icon {
+        font-size: 1.125rem;
       }
     }
 
