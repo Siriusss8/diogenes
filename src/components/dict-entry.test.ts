@@ -259,6 +259,13 @@ describe('DictEntry Web Component', () => {
       expect(links[1].textContent).toBe('ῥῆμα');
     });
 
+    it('should render a repeated cross-reference only once', () => {
+      const el = getComponent();
+      el.entry = createEntry({ crossRefs: ['λέγω', 'λέγω', 'ῥῆμα'] });
+      const links = el.shadowRoot!.querySelectorAll('.cross-ref-link');
+      expect(Array.from(links).map(l => l.textContent)).toEqual(['λέγω', 'ῥῆμα']);
+    });
+
     it('should render cross-ref links with lang="grc"', () => {
       const el = getComponent();
       el.entry = createEntry({ crossRefs: ['λέγω'] });

@@ -31,7 +31,7 @@ import { HistoryPanel } from './history-panel';
  * - Desktop (≥ 768px): side-by-side with results on left, entry on right
  *
  * Wiring:
- * - search-submit → call searchEngine.search() → set results
+ * - search-submit → call searchEngine.search() → set results and suggestions
  * - autocomplete-request → call searchEngine.autocomplete() → set suggestions
  * - entry-select → set entry on dict-entry
  * - suggestion-select → trigger new search
@@ -256,20 +256,21 @@ export class AppShell extends HTMLElement {
     if (!this._searchEngine) return;
 
     try {
-      const results = await this._searchEngine.search(query);
+      const { entries, suggestions } = await this._searchEngine.search(query);
       const searchResults = this.searchResultsEl;
       if (searchResults) {
-        searchResults.results = results;
+        searchResults.results = entries;
+        searchResults.suggestions = suggestions;
       }
 
       // Update result count
       const countEl = this._shadow.getElementById('results-count');
       if (countEl) {
-        countEl.textContent = results.length > 0 ? String(results.length) : '';
+        countEl.textContent = entries.length > 0 ? String(entries.length) : '';
       }
 
       // If no dictionary results, try morphological analysis
-      if (results.length === 0) {
+      if (entries.length === 0) {
         await this.handleMorphologyFallback(query);
       } else {
         // Hide morph results when we have dict results

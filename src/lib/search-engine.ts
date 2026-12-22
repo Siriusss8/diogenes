@@ -17,8 +17,14 @@ interface PendingRequest {
   timer: ReturnType<typeof setTimeout>;
 }
 
+export interface SearchOutcome {
+  entries: DictionaryEntry[];
+  /** Similar headwords, offered when there are no entries. */
+  suggestions: string[];
+}
+
 export interface SearchEngine {
-  search(query: string): Promise<DictionaryEntry[]>;
+  search(query: string): Promise<SearchOutcome>;
   autocomplete(prefix: string): Promise<string[]>;
   lookupLemma(lemma: string): Promise<DictionaryEntry | null>;
   analyzeMorphology(form: string): Promise<MorphAnalysis[]>;
@@ -93,15 +99,15 @@ export function createSearchEngine(
   };
 
   return {
-    async search(query: string): Promise<DictionaryEntry[]> {
+    async search(query: string): Promise<SearchOutcome> {
       const response = await sendRequest({ type: 'search', query });
       if (response.type === 'error') {
         throw new Error(response.message);
       }
       if (response.type === 'results') {
-        return response.entries;
+        return { entries: response.entries, suggestions: response.suggestions ?? [] };
       }
-      return [];
+      return { entries: [], suggestions: [] };
     },
 
     async autocomplete(prefix: string): Promise<string[]> {
