@@ -373,8 +373,6 @@ export class SearchBar extends HTMLElement {
       background: var(--color-surface);
       color: var(--color-text);
       outline: none;
-      transition: border-color var(--transition-normal),
-                  box-shadow var(--transition-normal);
       min-height: var(--tap-target-min, 44px);
       letter-spacing: 0.01em;
     }

@@ -200,7 +200,7 @@ export class MorphResults extends HTMLElement {
       min-width: var(--tap-target-min, 44px);
       display: inline-flex;
       align-items: center;
-      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease);
+      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       text-decoration: underline;
       text-decoration-color: transparent;
     }
@@ -208,6 +208,10 @@ export class MorphResults extends HTMLElement {
     .lemma-button:hover {
       background: var(--color-surface-hover, #f1f3f5);
       text-decoration-color: currentColor;
+    }
+
+    .lemma-button:active {
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .lemma-button:focus {

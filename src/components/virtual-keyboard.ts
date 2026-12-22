@@ -250,19 +250,26 @@ export class VirtualKeyboard extends HTMLElement {
       padding: 0;
       transition: background var(--transition-fast, 150ms ease),
                   border-color var(--transition-fast, 150ms ease),
-                  transform var(--transition-fast, 150ms ease);
+                  transform 160ms var(--ease-out, ease-out);
       user-select: none;
     }
 
-    .key:hover {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-border-focus, #4c6ef5);
-      transform: scale(1.05);
+    @media (hover: hover) and (pointer: fine) {
+      .key:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+        border-color: var(--color-border-focus, #4c6ef5);
+      }
     }
 
     .key:active {
       transform: scale(0.95);
       background: var(--color-bg-tertiary, #e9ecef);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .key:active {
+        transform: none;
+      }
     }
   `;
 }

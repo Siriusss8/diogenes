@@ -115,7 +115,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
     progressPhase.textContent = phase
     progressDetail.textContent = detail
     if (percent !== null) {
-      progressBar.style.width = `${percent}%`
+      progressBar.style.transform = `scaleX(${percent / 100})`
       progressBar.setAttribute('aria-valuenow', String(Math.round(percent)))
     }
   }

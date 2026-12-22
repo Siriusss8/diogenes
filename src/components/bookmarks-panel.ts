@@ -221,6 +221,10 @@ export class BookmarksPanel extends HTMLElement {
       outline-offset: -2px;
     }
 
+    .bookmark-button:active {
+      background: var(--color-bg-tertiary, #e9ecef);
+    }
+
     .bookmark-lemma {
       font-family: var(--font-greek, 'Noto Serif', serif);
       font-size: var(--text-base, 1rem);
@@ -238,7 +242,7 @@ export class BookmarksPanel extends HTMLElement {
       border-radius: var(--radius-md, 0.5rem);
       cursor: pointer;
       color: var(--color-text-muted, #6c757d);
-      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease);
+      transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
     }
 
     .remove-button:hover,
@@ -247,6 +251,10 @@ export class BookmarksPanel extends HTMLElement {
       color: var(--color-error, #c92a2a);
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: -2px;
+    }
+
+    .remove-button:active {
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .remove-icon {

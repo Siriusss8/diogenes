@@ -59,12 +59,20 @@
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.4);
   --shadow-glow: 0 0 20px rgba(212, 168, 83, 0.1);
 
-  /* Transitions */
+  /* Motion */
   --transition-fast: 150ms ease;
-  --transition-normal: 300ms ease;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --press-scale: 0.97;
 
   /* Tap target minimum (accessibility) */
   --tap-target-min: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-scale: 1;
+  }
 }
 
 /* Dark theme (default — dark academic) */

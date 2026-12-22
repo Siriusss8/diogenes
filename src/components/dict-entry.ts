@@ -336,15 +336,20 @@ export class DictEntry extends HTMLElement {
       cursor: pointer;
       color: var(--color-text-muted, #6c757d);
       opacity: 0.5;
-      transition: opacity var(--transition-normal, 300ms ease), color var(--transition-normal, 300ms ease), transform var(--transition-fast, 150ms ease);
+      transition: opacity var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       min-height: var(--tap-target-min, 44px);
       min-width: var(--tap-target-min, 44px);
     }
 
-    .bookmark-btn:hover {
-      opacity: 1;
-      color: var(--color-primary, #d4a853);
-      transform: scale(1.1);
+    @media (hover: hover) and (pointer: fine) {
+      .bookmark-btn:hover {
+        opacity: 1;
+        color: var(--color-primary, #d4a853);
+      }
+    }
+
+    .bookmark-btn:active {
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .bookmark-btn:focus-visible {
@@ -423,6 +428,12 @@ export class DictEntry extends HTMLElement {
       font-size: var(--text-xs, 0.75rem);
       transition: transform var(--transition-fast, 150ms ease);
       display: inline-block;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      summary::before {
+        transition: none;
+      }
     }
 
     details[open] > summary::before {
@@ -532,7 +543,7 @@ export class DictEntry extends HTMLElement {
       padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
       border-radius: var(--radius-sm, 0.25rem);
       border: 1px solid var(--color-border, #dee2e6);
-      transition: background var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease);
+      transition: background var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
       display: inline-flex;
@@ -546,6 +557,10 @@ export class DictEntry extends HTMLElement {
       border-color: var(--color-cross-ref, #4c6ef5);
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: 2px;
+    }
+
+    .cross-ref-link:active {
+      transform: scale(var(--press-scale, 0.97));
     }
   `;
 }

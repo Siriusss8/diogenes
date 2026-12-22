@@ -726,3 +726,58 @@ describe("AppShell keeps the user's place", () => {
     });
   });
 });
+
+describe('AppShell Greek keyboard', () => {
+  let resize: () => void;
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resize = callback; }
+      observe(): void {}
+      disconnect(): void {}
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function setup() {
+    const root = getComponent().shadowRoot!;
+    const section = root.querySelector<HTMLElement>('.keyboard-section')!;
+    let height = 332;
+    Object.defineProperty(section, 'offsetHeight', { get: () => height });
+    return {
+      section,
+      toggle: root.querySelector<HTMLButtonElement>('.keyboard-toggle')!,
+      keys: root.querySelector('virtual-keyboard')!.shadowRoot!.querySelector('.keyboard-panel')!,
+      space: () => root.querySelector<HTMLElement>('.app-shell')!.style.getPropertyValue('--keyboard-height'),
+      setHeight: (value: number) => { height = value; resize(); },
+    };
+  }
+
+  it('should leave room below the page while open, so its end can be reached', () => {
+    const { toggle, space } = setup();
+    expect(space()).toBe('');
+    toggle.click();
+    expect(space()).toBe('332px');
+    toggle.click();
+    expect(space()).toBe('');
+  });
+
+  it('should adjust that room when the keyboard changes height', () => {
+    const { toggle, space, setHeight } = setup();
+    setHeight(280);
+    expect(space()).toBe('');
+    toggle.click();
+    setHeight(349);
+    expect(space()).toBe('349px');
+  });
+
+  it('should keep its keys rendered while it slides away', () => {
+    const { section, toggle, keys } = setup();
+    toggle.click();
+    toggle.click();
+    expect(section.classList.contains('hidden')).toBe(true);
+    expect(keys.classList.contains('hidden')).toBe(false);
+  });
+});
