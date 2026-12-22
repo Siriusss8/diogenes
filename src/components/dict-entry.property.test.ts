@@ -48,8 +48,8 @@ const senseArb: fc.Arbitrary<Sense> = fc.record({
   citations: fc.array(citationArb, { minLength: 0, maxLength: 2 }),
 });
 
-/** Generate 0-3 cross-references (Greek strings) */
-const crossRefsArb = fc.array(greekLemmaArb, { minLength: 0, maxLength: 3 });
+/** Generate 0-3 distinct cross-references (the component drops duplicates) */
+const crossRefsArb = fc.uniqueArray(greekLemmaArb, { minLength: 0, maxLength: 3 });
 
 /** Generate a source string */
 const sourceArb = fc.constantFrom('lsj', 'shortdefs');
