@@ -287,6 +287,10 @@ export class SearchResults extends HTMLElement {
       border-left: 3px solid var(--color-primary, #4c6ef5);
     }
 
+    .result-item:active {
+      background: var(--color-bg-tertiary, #e9ecef);
+    }
+
     .result-headword {
       font-family: var(--font-greek, 'Noto Serif', serif);
       font-size: var(--text-lg, 1.125rem);
@@ -356,13 +360,18 @@ export class SearchResults extends HTMLElement {
       align-items: center;
       justify-content: center;
       transition: background var(--transition-fast, 150ms ease),
-                  border-color var(--transition-fast, 150ms ease);
+                  border-color var(--transition-fast, 150ms ease),
+                  transform 160ms var(--ease-out, ease-out);
     }
 
     .suggestion-btn:hover,
     .suggestion-btn:focus {
       background: var(--color-surface-hover, #f1f3f5);
       border-color: var(--color-primary, #4c6ef5);
+    }
+
+    .suggestion-btn:active {
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .suggestion-btn:focus-visible {

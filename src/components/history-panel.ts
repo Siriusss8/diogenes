@@ -218,6 +218,10 @@ export class HistoryPanel extends HTMLElement {
       outline-offset: -2px;
     }
 
+    .history-button:active {
+      background: var(--color-bg-tertiary, #e9ecef);
+    }
+
     .history-query {
       flex: 1;
       overflow: hidden;

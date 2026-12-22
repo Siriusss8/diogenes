@@ -55,6 +55,7 @@ export class AppShell extends HTMLElement {
   /** Identify the latest requests, so replies to older ones can be ignored. */
   private _latestSearch = 0;
   private _latestAutocomplete = 0;
+  private _keyboardResize: ResizeObserver | null = null;
 
   constructor() {
     super();
@@ -81,6 +82,7 @@ export class AppShell extends HTMLElement {
 
   disconnectedCallback(): void {
     document.removeEventListener('pointerdown', this.handleOutsidePress);
+    this._keyboardResize?.disconnect();
   }
 
   private get searchBarEl(): SearchBar | null {
@@ -105,6 +107,10 @@ export class AppShell extends HTMLElement {
 
   private get virtualKeyboardEl(): VirtualKeyboard | null {
     return this._shadow.querySelector('virtual-keyboard') as VirtualKeyboard | null;
+  }
+
+  private get keyboardSectionEl(): HTMLElement | null {
+    return this._shadow.querySelector('.keyboard-section');
   }
 
   private get morphResultsEl(): MorphResults | null {
@@ -257,6 +263,16 @@ export class AppShell extends HTMLElement {
       virtualKeyboard.addEventListener('key-press', ((e: CustomEvent) => {
         searchBar.insertChar(e.detail.char);
       }) as EventListener);
+    }
+
+    // The section shows and hides as a whole, so its keys stay rendered and
+    // remain visible while it slides away
+    virtualKeyboard?.show();
+
+    const keyboardSection = this.keyboardSectionEl;
+    if (keyboardSection && typeof ResizeObserver !== 'undefined') {
+      this._keyboardResize = new ResizeObserver(() => this.updateKeyboardSpace());
+      this._keyboardResize.observe(keyboardSection);
     }
 
     if (keyboardToggle) {
@@ -571,7 +587,7 @@ export class AppShell extends HTMLElement {
   private toggleKeyboard(): void {
     this._keyboardVisible = !this._keyboardVisible;
 
-    const section = this._shadow.querySelector('.keyboard-section');
+    const section = this.keyboardSectionEl;
     if (section) {
       section.classList.toggle('hidden', !this._keyboardVisible);
     }
@@ -581,14 +597,18 @@ export class AppShell extends HTMLElement {
       toggle.setAttribute('aria-expanded', String(this._keyboardVisible));
     }
 
-    // Directly show/hide the keyboard keys (bypass the component's internal toggle)
-    const vk = this.virtualKeyboardEl;
-    if (vk) {
-      if (this._keyboardVisible) {
-        vk.show();
-      } else {
-        vk.hide();
-      }
+    this.updateKeyboardSpace();
+  }
+
+  /** Leave room for the open keyboard, so it never covers the end of the page. */
+  private updateKeyboardSpace(): void {
+    const section = this.keyboardSectionEl;
+    const shell = this._shadow.querySelector<HTMLElement>('.app-shell');
+    if (!section || !shell) return;
+    if (this._keyboardVisible) {
+      shell.style.setProperty('--keyboard-height', `${section.offsetHeight}px`);
+    } else {
+      shell.style.removeProperty('--keyboard-height');
     }
   }
 
@@ -608,6 +628,7 @@ export class AppShell extends HTMLElement {
       max-width: 1400px;
       margin: 0 auto;
       padding: var(--space-6, 1.5rem);
+      padding-bottom: calc(var(--space-6, 1.5rem) + var(--keyboard-height, 0px));
     }
 
     .app-header {
@@ -695,7 +716,7 @@ export class AppShell extends HTMLElement {
       cursor: pointer;
       color: var(--color-text-muted);
       opacity: 0.7;
-      transition: opacity var(--transition-normal), color var(--transition-normal);
+      transition: opacity var(--transition-fast), color var(--transition-fast), transform 160ms var(--ease-out, ease-out);
       min-height: var(--tap-target-min, 44px);
       white-space: nowrap;
     }
@@ -705,6 +726,12 @@ export class AppShell extends HTMLElement {
     .bookmarks-toggle:hover {
       opacity: 1;
       color: var(--color-primary);
+    }
+
+    .keyboard-toggle:active,
+    .history-toggle:active,
+    .bookmarks-toggle:active {
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .keyboard-toggle:focus-visible,
@@ -728,10 +755,25 @@ export class AppShell extends HTMLElement {
       z-index: 1000;
       max-height: 40vh;
       overflow-y: auto;
+      transition: transform 250ms var(--ease-drawer, ease-out);
     }
 
     .keyboard-section.hidden {
-      display: none;
+      visibility: hidden;
+      transform: translateY(100%);
+      transition: transform 200ms var(--ease-drawer, ease-out), visibility 0s 200ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .keyboard-section {
+        transition: opacity var(--transition-fast);
+      }
+
+      .keyboard-section.hidden {
+        transform: none;
+        opacity: 0;
+        transition: opacity var(--transition-fast), visibility 0s 150ms;
+      }
     }
 
     .history-anchor {
