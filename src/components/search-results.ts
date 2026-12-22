@@ -5,7 +5,8 @@ import type { DictionaryEntry } from '@/types/index';
  *
  * Renders a list of search results with headword and short definition.
  * Supports keyboard navigation (arrow keys + Enter) and click selection.
- * Shows "no results" message with optional suggestions when empty.
+ * Shows a prompt before the first search, and a "no results" message with
+ * optional suggestions when a search finds nothing.
  *
  * Events emitted:
  * - `entry-select`: User clicks/selects a result (detail: { entry: DictionaryEntry })
@@ -19,6 +20,7 @@ export class SearchResults extends HTMLElement {
   private _results: DictionaryEntry[] = [];
   private _suggestions: string[] = [];
   private _activeIndex = -1;
+  private _hasSearched = false;
   private _shadow: ShadowRoot;
 
   constructor() {
@@ -32,6 +34,7 @@ export class SearchResults extends HTMLElement {
 
   set results(value: DictionaryEntry[]) {
     this._results = value;
+    this._hasSearched = true;
     this._activeIndex = -1;
     this.render();
   }
@@ -42,7 +45,24 @@ export class SearchResults extends HTMLElement {
 
   set suggestions(value: string[]) {
     this._suggestions = value;
+    this._hasSearched = true;
     this.render();
+  }
+
+  /** Mark a result as the open one, without emitting `entry-select`. */
+  select(entry: DictionaryEntry): void {
+    this._activeIndex = this._results.indexOf(entry);
+    this.updateActiveItem();
+  }
+
+  /** Bring the selected result, or else the top of the list, into view. */
+  revealSelected(): void {
+    const selected = this._shadow.querySelector('[aria-selected="true"]');
+    if (selected) {
+      selected.scrollIntoView?.({ block: 'center' });
+    } else {
+      this.scrollIntoView?.({ block: 'start' });
+    }
   }
 
   connectedCallback(): void {
@@ -119,6 +139,8 @@ export class SearchResults extends HTMLElement {
 
     if (hasResults) {
       this.renderResults();
+    } else if (!this._hasSearched) {
+      this.renderPrompt();
     } else {
       this.renderNoResults(hasSuggestions);
     }
@@ -144,6 +166,13 @@ export class SearchResults extends HTMLElement {
     `;
 
     this.attachResultListeners();
+  }
+
+  private renderPrompt(): void {
+    this._shadow.innerHTML = `
+      <style>${SearchResults.styles}</style>
+      <p class="search-prompt">Look up a word in Greek or Latin letters, such as <span lang="grc">λόγος</span> or <em>logos</em>.</p>
+    `;
   }
 
   private renderNoResults(hasSuggestions: boolean): void {
@@ -270,6 +299,19 @@ export class SearchResults extends HTMLElement {
       font-size: var(--text-sm, 0.875rem);
       color: var(--color-text-secondary, #495057);
       line-height: var(--leading-normal, 1.5);
+    }
+
+    .search-prompt {
+      margin: 0;
+      padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
+      text-align: center;
+      text-wrap: balance;
+      color: var(--color-text-secondary, #495057);
+      line-height: var(--leading-normal, 1.5);
+    }
+
+    .search-prompt [lang="grc"] {
+      font-family: var(--font-greek, 'Noto Serif', serif);
     }
 
     .no-results {

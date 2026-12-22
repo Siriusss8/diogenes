@@ -9,10 +9,12 @@ import { isGreekScript, toGreek } from '@/lib/transliterator';
  * Events emitted:
  * - `search-submit`: User presses Enter or submits the search
  * - `autocomplete-request`: User types ≥ 2 chars (debounced 300ms)
+ * - `autocomplete-cancel`: Requested suggestions are no longer wanted
  * - `suggestion-select`: User selects a suggestion from the dropdown
  *
  * Properties:
  * - `suggestions` (string[]): Set by parent after receiving autocomplete results
+ * - `value` (string): The text in the search box
  */
 export class SearchBar extends HTMLElement {
   private _shadow: ShadowRoot;
@@ -39,6 +41,18 @@ export class SearchBar extends HTMLElement {
     this.renderDropdown();
     this.updateAriaExpanded();
     this.announceCount();
+  }
+
+  get value(): string {
+    return this.inputEl?.value ?? '';
+  }
+
+  /** Show a word chosen elsewhere in the app, without asking for suggestions. */
+  set value(value: string) {
+    const input = this.inputEl;
+    if (!input) return;
+    input.value = value;
+    this.closeDropdown();
   }
 
   connectedCallback(): void {
@@ -133,6 +147,8 @@ export class SearchBar extends HTMLElement {
     // Close dropdown on blur (with delay to allow click on suggestion)
     input.addEventListener('blur', () => {
       setTimeout(() => {
+        // The on-screen keyboard hands focus straight back
+        if (this._shadow.activeElement === input) return;
         this.closeDropdown();
       }, 200);
     });
@@ -141,11 +157,7 @@ export class SearchBar extends HTMLElement {
   private handleInput(): void {
     const value = this.inputEl.value;
 
-    // Clear previous debounce
-    if (this._debounceTimer !== null) {
-      clearTimeout(this._debounceTimer);
-      this._debounceTimer = null;
-    }
+    this.cancelAutocomplete();
 
     // Close dropdown if less than 2 chars
     if (value.length < 2) {
@@ -155,6 +167,7 @@ export class SearchBar extends HTMLElement {
 
     // Debounce autocomplete request
     this._debounceTimer = setTimeout(() => {
+      this._debounceTimer = null;
       const query = this.getProcessedQuery(value);
       this.dispatchEvent(new CustomEvent('autocomplete-request', {
         detail: { query, raw: value },
@@ -188,15 +201,23 @@ export class SearchBar extends HTMLElement {
   private navigateDown(): void {
     if (!this._isOpen || this._suggestions.length === 0) return;
     this._activeIndex = Math.min(this._activeIndex + 1, this._suggestions.length - 1);
-    this.updateActiveDescendant();
-    this.renderDropdown();
+    this.updateActiveItem();
   }
 
   private navigateUp(): void {
     if (!this._isOpen || this._suggestions.length === 0) return;
     this._activeIndex = Math.max(this._activeIndex - 1, -1);
+    this.updateActiveItem();
+  }
+
+  private updateActiveItem(): void {
     this.updateActiveDescendant();
-    this.renderDropdown();
+    this.listboxEl.querySelectorAll('.suggestion-item').forEach((item, i) => {
+      const isActive = i === this._activeIndex;
+      item.classList.toggle('active', isActive);
+      item.setAttribute('aria-selected', String(isActive));
+      if (isActive) item.scrollIntoView?.({ block: 'nearest' });
+    });
   }
 
   private handleEnter(): void {
@@ -237,7 +258,17 @@ export class SearchBar extends HTMLElement {
     }));
   }
 
+  /** Drop a pending request, and tell the parent to ignore any reply on its way. */
+  private cancelAutocomplete(): void {
+    if (this._debounceTimer !== null) {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = null;
+    }
+    this.dispatchEvent(new CustomEvent('autocomplete-cancel', { bubbles: true, composed: true }));
+  }
+
   private closeDropdown(): void {
+    this.cancelAutocomplete();
     this._isOpen = false;
     this._activeIndex = -1;
     this.renderDropdown();
@@ -390,7 +421,6 @@ export class SearchBar extends HTMLElement {
       min-height: var(--tap-target-min, 44px);
       display: flex;
       align-items: center;
-      transition: background var(--transition-fast);
     }
 
     .suggestion-item:hover,

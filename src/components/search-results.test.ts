@@ -388,3 +388,14 @@ describe('SearchResults Web Component', () => {
     });
   });
 });
+
+describe('SearchResults before the first search', () => {
+  it('should invite a search instead of reporting no results', () => {
+    document.body.innerHTML = '';
+    const el = document.createElement('search-results') as SearchResults;
+    document.body.appendChild(el);
+    const text = el.shadowRoot!.textContent!;
+    expect(text).not.toContain('No results found');
+    expect(el.shadowRoot!.querySelector('.search-prompt')!.textContent).toContain('λόγος');
+  });
+});

@@ -385,3 +385,52 @@ describe('DictEntry Web Component', () => {
     });
   });
 });
+
+describe('DictEntry keeps the reader in place', () => {
+  function open(): DictEntry {
+    document.body.innerHTML = '';
+    const el = document.createElement('dict-entry') as DictEntry;
+    document.body.appendChild(el);
+    el.entry = createEntry({
+      senses: [{
+        level: 1, label: 'A', definition: 'computation, reckoning', citations: [],
+        subsenses: [{ level: 2, label: '1', definition: 'account', subsenses: [], citations: [] }],
+      }],
+    });
+    return el;
+  }
+
+  it('should update only the save button when the bookmark changes', () => {
+    const el = open();
+    const root = el.shadowRoot!;
+    const button = root.querySelector<HTMLButtonElement>('.bookmark-btn')!;
+    const sense = root.querySelector('details')!;
+    sense.open = false;
+    button.focus();
+
+    el.bookmarked = true;
+    expect(root.querySelector('.bookmark-btn')).toBe(button);
+    expect(root.querySelector('details')).toBe(sense);
+    expect(sense.open).toBe(false);
+    expect(root.activeElement).toBe(button);
+    expect(button.classList.contains('bookmarked')).toBe(true);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.textContent).toBe('✦');
+
+    el.bookmarked = false;
+    expect(button.classList.contains('bookmarked')).toBe(false);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.textContent).toBe('✧');
+  });
+
+  it('should toggle a sense from its label but not from its definition', () => {
+    const root = open().shadowRoot!;
+    const click = () => new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
+    const onDefinition = click();
+    root.querySelector('summary .sense-definition')!.dispatchEvent(onDefinition);
+    expect(onDefinition.defaultPrevented).toBe(true);
+    const onLabel = click();
+    root.querySelector('summary .sense-label')!.dispatchEvent(onLabel);
+    expect(onLabel.defaultPrevented).toBe(false);
+  });
+});

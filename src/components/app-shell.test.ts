@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import './app-shell';
 import { AppShell } from './app-shell';
-import type { SearchEngine } from '@/lib/search-engine';
+import type { SearchEngine, SearchOutcome } from '@/lib/search-engine';
+import type { SearchBar } from './search-bar';
+import type { SearchResults } from './search-results';
+import type { DictEntry } from './dict-entry';
 import type { DictionaryEntry } from '@/types/index';
 
 function createMockSearchEngine(overrides: Partial<SearchEngine> = {}): SearchEngine {
@@ -499,6 +502,227 @@ describe('AppShell Web Component', () => {
 
       vi.useRealTimers();
       await flushPromises();
+    });
+  });
+});
+
+describe("AppShell keeps the user's place", () => {
+  const logos = createMockEntry();
+  const logios = createMockEntry({ id: 2, lemma: 'λόγιος', lemmaNormalized: 'λογιοσ', shortDef: 'learned' });
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      scrollIntoView(this, arg);
+    };
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  function setup(overrides: Partial<SearchEngine> = {}) {
+    const el = getComponent();
+    const engine = createMockSearchEngine(overrides);
+    el.searchEngine = engine;
+    const root = el.shadowRoot!;
+    const searchBar = root.querySelector('search-bar') as SearchBar;
+    return {
+      el,
+      engine,
+      root,
+      searchBar,
+      input: searchBar.shadowRoot!.querySelector('input')!,
+      results: root.querySelector('search-results') as SearchResults,
+      entry: root.querySelector('dict-entry') as DictEntry,
+      entryPanel: root.querySelector('.entry-panel') as HTMLElement,
+      historySection: root.querySelector('.history-section') as HTMLElement,
+      historyToggle: root.querySelector('.history-toggle') as HTMLButtonElement,
+    };
+  }
+
+  function emit(target: Element, type: string, detail: unknown): void {
+    target.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+
+  function stubNarrowScreen(matches: boolean): void {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches }));
+  }
+
+  const found = (...entries: DictionaryEntry[]) => vi.fn().mockResolvedValue({ entries, suggestions: [] });
+
+  describe('opening an entry', () => {
+    it('should scroll to the entry when a result is tapped on a narrow screen', () => {
+      stubNarrowScreen(true);
+      const { results, entryPanel } = setup();
+      emit(results, 'entry-select', { entry: logos });
+      expect(scrollIntoView).toHaveBeenCalledWith(entryPanel, { block: 'start' });
+    });
+
+    it('should not move the page on a wide screen', () => {
+      stubNarrowScreen(false);
+      const { results, entryPanel } = setup();
+      emit(results, 'entry-select', { entry: logos });
+      expect(scrollIntoView).not.toHaveBeenCalledWith(entryPanel, expect.anything());
+    });
+
+    it('should return to the selected result from "Back to results"', async () => {
+      stubNarrowScreen(true);
+      const { root, searchBar, results } = setup({ search: found(logios, logos) });
+      emit(searchBar, 'search-submit', { query: 'λογ' });
+      await flushPromises();
+      const item = results.shadowRoot!.querySelectorAll<HTMLElement>('.result-item')[1];
+      item.click();
+      scrollIntoView.mockClear();
+
+      root.querySelector<HTMLButtonElement>('.back-to-results')!.click();
+      expect(scrollIntoView).toHaveBeenCalledWith(item, { block: 'center' });
+    });
+
+    it.each([
+      ['a result', 'search-results', 'entry-select', { entry: logios }],
+      ['a cross-reference', 'dict-entry', 'lookup-lemma', { lemma: 'λόγιος' }],
+      ['a saved word', 'bookmarks-panel', 'bookmark-select', { lemma: 'λόγιος' }],
+    ])('should start at the top of an entry opened from %s', async (_name, tag, event, detail) => {
+      const { root, entry, entryPanel } = setup({ lookupLemma: vi.fn().mockResolvedValue(logios) });
+      entryPanel.scrollTop = 900;
+      emit(root.querySelector(tag)!, event, detail);
+      await flushPromises();
+      expect(entry.entry).toBe(logios);
+      expect(entryPanel.scrollTop).toBe(0);
+    });
+  });
+
+  describe('autocomplete', () => {
+    it('should ignore suggestions that arrive after the search was submitted', async () => {
+      let reply!: (s: string[]) => void;
+      const { searchBar } = setup({ autocomplete: vi.fn(() => new Promise<string[]>(r => { reply = r; })) });
+      emit(searchBar, 'autocomplete-request', { query: 'λογ' });
+      emit(searchBar, 'autocomplete-cancel', {});
+      reply(['λόγος']);
+      await flushPromises();
+      expect(searchBar.suggestions).toEqual([]);
+    });
+
+    it('should ignore an older reply that arrives after a newer one', async () => {
+      const replies: Array<(s: string[]) => void> = [];
+      const { searchBar } = setup({ autocomplete: vi.fn(() => new Promise<string[]>(r => { replies.push(r); })) });
+      emit(searchBar, 'autocomplete-request', { query: 'λο' });
+      emit(searchBar, 'autocomplete-request', { query: 'λογ' });
+      replies[1](['λόγος']);
+      replies[0](['λοβός']);
+      await flushPromises();
+      expect(searchBar.suggestions).toEqual(['λόγος']);
+    });
+  });
+
+  describe('history popover', () => {
+    it('should close when a search is picked and return focus to its button', () => {
+      const { root, historySection, historyToggle } = setup();
+      historyToggle.click();
+      expect(historySection.classList.contains('hidden')).toBe(false);
+
+      emit(root.querySelector('history-panel')!, 'history-select', { query: 'λόγος' });
+      expect(historySection.classList.contains('hidden')).toBe(true);
+      expect(historyToggle.getAttribute('aria-expanded')).toBe('false');
+      expect(root.activeElement).toBe(historyToggle);
+    });
+
+    it('should close on Escape', () => {
+      const { historySection, historyToggle } = setup();
+      historyToggle.click();
+      historySection.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+      expect(historySection.classList.contains('hidden')).toBe(true);
+    });
+
+    it('should close on a press outside but not on one inside', () => {
+      const { root, historySection, historyToggle } = setup();
+      historyToggle.click();
+      const press = () => new Event('pointerdown', { bubbles: true, composed: true });
+      root.querySelector('history-panel')!.dispatchEvent(press());
+      expect(historySection.classList.contains('hidden')).toBe(false);
+      root.querySelector('.app-main')!.dispatchEvent(press());
+      expect(historySection.classList.contains('hidden')).toBe(true);
+    });
+
+    it('should float over the page with a height limit instead of pushing results down', () => {
+      const { root } = setup();
+      const css = root.querySelector('style')!.textContent!;
+      const rule = css.match(/\.history-section\s*\{([^}]*)\}/)![1];
+      expect(rule).toMatch(/position:\s*absolute/);
+      expect(rule).toMatch(/max-height:\s*50vh/);
+      expect(rule).toMatch(/overflow-y:\s*auto/);
+    });
+  });
+
+  describe('search box', () => {
+    it('should show the word picked from history', () => {
+      const { root, input } = setup();
+      input.value = 'old';
+      emit(root.querySelector('history-panel')!, 'history-select', { query: 'λόγος' });
+      expect(input.value).toBe('λόγος');
+    });
+
+    it('should show the word picked from "Did you mean"', () => {
+      const { results, input } = setup();
+      input.value = 'logxx';
+      emit(results, 'suggestion-select', { suggestion: 'λόγος' });
+      expect(input.value).toBe('λόγος');
+    });
+  });
+
+  describe('entry shown after a new search', () => {
+    async function searchFrom(previous: DictionaryEntry, query: string, ...entries: DictionaryEntry[]) {
+      const ctx = setup({ search: found(...entries) });
+      ctx.entry.entry = previous;
+      emit(ctx.searchBar, 'search-submit', { query });
+      await flushPromises();
+      return ctx;
+    }
+
+    it('should open an exact match and mark it in the results', async () => {
+      const { entry, results } = await searchFrom(logios, 'λογοσ', logos, logios);
+      expect(entry.entry).toBe(logos);
+      const selected = results.shadowRoot!.querySelectorAll('[aria-selected="true"]');
+      expect(selected).toHaveLength(1);
+      expect(selected[0].textContent).toContain('λόγος');
+    });
+
+    it('should close the previous entry when nothing matches exactly', async () => {
+      const { entry } = await searchFrom(logios, 'λογ', logos, logios);
+      expect(entry.entry).toBeNull();
+    });
+
+    it('should close the previous entry when there are no results', async () => {
+      const { entry } = await searchFrom(logios, 'λογξξ');
+      expect(entry.entry).toBeNull();
+    });
+
+    it('should use accents to choose between words spelled alike', async () => {
+      const bios = createMockEntry({ id: 3, lemma: 'βίος', lemmaNormalized: 'βιοσ' });
+      const bow = createMockEntry({ id: 4, lemma: 'βιός', lemmaNormalized: 'βιοσ' });
+      expect((await searchFrom(logos, 'βιός', bios, bow)).entry.entry).toBe(bow);
+    });
+
+    it('should let the user choose when several words match equally', async () => {
+      const bios = createMockEntry({ id: 3, lemma: 'βίος', lemmaNormalized: 'βιοσ' });
+      const bow = createMockEntry({ id: 4, lemma: 'βιός', lemmaNormalized: 'βιοσ' });
+      expect((await searchFrom(logos, 'βιοσ', bios, bow)).entry.entry).toBeNull();
+    });
+
+    it('should ignore an older search that finishes after a newer one', async () => {
+      const replies: Array<(o: { entries: DictionaryEntry[]; suggestions: string[] }) => void> = [];
+      const { searchBar, results, entry } = setup({ search: vi.fn(() => new Promise<SearchOutcome>(r => { replies.push(r); })) });
+      emit(searchBar, 'search-submit', { query: 'λογιοσ' });
+      emit(searchBar, 'search-submit', { query: 'λογοσ' });
+      replies[1]({ entries: [logos], suggestions: [] });
+      replies[0]({ entries: [logios], suggestions: [] });
+      await flushPromises();
+      expect(results.results).toEqual([logos]);
+      expect(entry.entry).toBe(logos);
     });
   });
 });
