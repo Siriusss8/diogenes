@@ -422,3 +422,79 @@ describe('SearchBar Web Component', () => {
     });
   });
 });
+
+describe('SearchBar keeps suggestions out of the way', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  function typeInto(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  it('should not request autocomplete once the search is submitted', () => {
+    const el = getComponent();
+    const input = getInput(el);
+    const request = vi.fn();
+    el.addEventListener('autocomplete-request', request);
+    typeInto(input, 'λογ');
+    pressKey(input, 'Enter');
+    vi.advanceTimersByTime(1000);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each(['Enter', 'Escape'])('should cancel suggestions still on their way on %s', (key) => {
+    const el = getComponent();
+    const input = getInput(el);
+    const cancel = vi.fn();
+    typeInto(input, 'λογ');
+    vi.advanceTimersByTime(300);
+    el.addEventListener('autocomplete-cancel', cancel);
+    pressKey(input, key);
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('should still autocomplete when an on-screen key briefly takes focus', () => {
+    const el = getComponent();
+    const input = getInput(el);
+    const request = vi.fn();
+    el.addEventListener('autocomplete-request', request);
+    input.value = 'λο';
+    input.focus();
+    input.blur();
+    el.insertChar('γ');
+    vi.advanceTimersByTime(1000);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('should scroll the highlighted suggestion into view, keeping its element', () => {
+    const scrolled: Array<[Element, unknown]> = [];
+    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) { scrolled.push([this, arg]); };
+    const el = getComponent();
+    el.suggestions = ['λόγος', 'λέγω'];
+    const items = [...getListbox(el).querySelectorAll('[role="option"]')];
+    pressKey(getInput(el), 'ArrowDown');
+    pressKey(getInput(el), 'ArrowDown');
+    expect(scrolled).toEqual([[items[0], { block: 'nearest' }], [items[1], { block: 'nearest' }]]);
+    expect(items.map(i => i.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+  });
+
+  it('should show a value set by the app without asking for suggestions', () => {
+    const el = getComponent();
+    const request = vi.fn();
+    el.addEventListener('autocomplete-request', request);
+    el.suggestions = ['λέγω'];
+    el.value = 'λόγος';
+    vi.advanceTimersByTime(1000);
+    expect(getInput(el).value).toBe('λόγος');
+    expect(getListbox(el).classList.contains('hidden')).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+  });
+});

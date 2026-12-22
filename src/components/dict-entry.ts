@@ -80,7 +80,7 @@ export class DictEntry extends HTMLElement {
 
   set bookmarked(value: boolean) {
     this._bookmarked = value;
-    this.render();
+    this.updateBookmarkButton();
   }
 
   connectedCallback(): void {
@@ -94,15 +94,13 @@ export class DictEntry extends HTMLElement {
     }
 
     const entry = this._entry;
-    const bookmarkLabel = this._bookmarked ? '✦' : '✧';
-    const bookmarkClass = this._bookmarked ? 'bookmark-btn bookmarked' : 'bookmark-btn';
     this._shadow.innerHTML = `
       <style>${DictEntry.styles}</style>
       <article class="dict-entry" role="article" aria-label="Dictionary entry for ${this.escapeHtml(entry.lemma)}">
         <header class="entry-header">
           <h1 class="headword" lang="grc">${this.escapeHtml(entry.lemma)}</h1>
           <span class="source-badge" aria-label="Source: ${this.escapeHtml(entry.source)}">${this.escapeHtml(entry.source.toUpperCase())}</span>
-          <button class="${bookmarkClass}" aria-label="${bookmarkLabel}" aria-pressed="${this._bookmarked}">${bookmarkLabel}</button>
+          <button class="bookmark-btn"></button>
         </header>
         ${entry.grammar ? `<p class="entry-grammar" lang="grc" aria-label="Grammatical info">${this.escapeHtml(entry.grammar)}</p>` : ''}
         ${entry.shortDef ? `<p class="short-def" aria-label="Short definition">${this.escapeHtml(entry.shortDef)}</p>` : ''}
@@ -111,7 +109,27 @@ export class DictEntry extends HTMLElement {
       </article>
     `;
 
+    this.updateBookmarkButton();
     this.attachCrossRefListeners();
+    this.attachSenseListeners();
+  }
+
+  /** Update the save button in place, so focus and collapsed senses survive. */
+  private updateBookmarkButton(): void {
+    const button = this._shadow.querySelector('.bookmark-btn');
+    if (!button) return;
+    const label = this._bookmarked ? '✦' : '✧';
+    button.textContent = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', String(this._bookmarked));
+    button.classList.toggle('bookmarked', this._bookmarked);
+  }
+
+  /** Let readers select or click definition text without collapsing its sense. */
+  private attachSenseListeners(): void {
+    this._shadow.querySelectorAll('summary > .sense-definition').forEach(definition => {
+      definition.addEventListener('click', e => e.preventDefault());
+    });
   }
 
   private renderSenseTree(senses: Sense[]): string {
@@ -419,6 +437,10 @@ export class DictEntry extends HTMLElement {
 
     .sense-definition {
       color: var(--color-definition, #212529);
+    }
+
+    summary > .sense-definition {
+      cursor: text;
     }
 
     .sense-definition .inline-cit {
