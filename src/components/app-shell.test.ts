@@ -6,7 +6,7 @@ import type { DictionaryEntry } from '@/types/index';
 
 function createMockSearchEngine(overrides: Partial<SearchEngine> = {}): SearchEngine {
   return {
-    search: vi.fn().mockResolvedValue([]),
+    search: vi.fn().mockResolvedValue({ entries: [], suggestions: [] }),
     autocomplete: vi.fn().mockResolvedValue([]),
     lookupLemma: vi.fn().mockResolvedValue(null),
     analyzeMorphology: vi.fn().mockResolvedValue([]),
@@ -143,7 +143,7 @@ describe('AppShell Web Component', () => {
       const entries = [createMockEntry()];
       const el = getComponent();
       const engine = createMockSearchEngine({
-        search: vi.fn().mockResolvedValue(entries),
+        search: vi.fn().mockResolvedValue({ entries, suggestions: [] }),
       });
       el.searchEngine = engine;
 
@@ -172,6 +172,70 @@ describe('AppShell Web Component', () => {
           composed: true,
         }));
       }).not.toThrow();
+    });
+  });
+
+  describe('"Did you mean" suggestions', () => {
+    function submit(el: AppShell, query: string): Promise<void> {
+      el.shadowRoot!.querySelector('search-bar')!.dispatchEvent(new CustomEvent('search-submit', {
+        detail: { query, raw: query },
+        bubbles: true,
+        composed: true,
+      }));
+      return flushPromises();
+    }
+
+    function suggestionButtons(el: AppShell): HTMLButtonElement[] {
+      const results = el.shadowRoot!.querySelector('search-results')!;
+      return Array.from(results.shadowRoot!.querySelectorAll<HTMLButtonElement>('.suggestion-btn'));
+    }
+
+    beforeEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should show suggestions when a search finds no entries', async () => {
+      const el = getComponent();
+      el.searchEngine = createMockSearchEngine({
+        search: vi.fn().mockResolvedValue({ entries: [], suggestions: ['λόγος', 'λογίζομαι'] }),
+      });
+
+      await submit(el, 'λογξ');
+
+      expect(suggestionButtons(el).map(b => b.textContent)).toEqual(['λόγος', 'λογίζομαι']);
+    });
+
+    it('should clear old suggestions when the next search has none', async () => {
+      const el = getComponent();
+      el.searchEngine = createMockSearchEngine({
+        search: vi.fn()
+          .mockResolvedValueOnce({ entries: [], suggestions: ['λόγος'] })
+          .mockResolvedValueOnce({ entries: [], suggestions: [] }),
+      });
+
+      await submit(el, 'λογξ');
+      expect(suggestionButtons(el)).toHaveLength(1);
+
+      await submit(el, 'ξξξ');
+      expect(suggestionButtons(el)).toHaveLength(0);
+    });
+
+    it('should search for a suggestion and show its entries when clicked', async () => {
+      const entry = createMockEntry();
+      const search = vi.fn()
+        .mockResolvedValueOnce({ entries: [], suggestions: ['λόγος'] })
+        .mockResolvedValueOnce({ entries: [entry], suggestions: [] });
+      const el = getComponent();
+      el.searchEngine = createMockSearchEngine({ search });
+
+      await submit(el, 'λογξ');
+      suggestionButtons(el)[0].click();
+      await flushPromises();
+
+      expect(search).toHaveBeenLastCalledWith('λόγος');
+      const results = el.shadowRoot!.querySelector('search-results') as any;
+      expect(results.results).toEqual([entry]);
+      expect(suggestionButtons(el)).toHaveLength(0);
     });
   });
 

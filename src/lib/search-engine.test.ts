@@ -100,9 +100,27 @@ describe('SearchEngine', () => {
         ],
       });
 
-      const results = await promise;
-      expect(results).toHaveLength(1);
-      expect(results[0].lemma).toBe('λόγος');
+      const { entries, suggestions } = await promise;
+      expect(entries).toHaveLength(1);
+      expect(entries[0].lemma).toBe('λόγος');
+      expect(suggestions).toEqual([]);
+    });
+
+    it('resolves with the worker suggestions when there are no entries', async () => {
+      const promise = engine.search('λογξ');
+      const request = mockWorker.getPosted()[0] as { id: string };
+
+      mockWorker.simulateResponse({
+        id: request.id,
+        type: 'results',
+        entries: [],
+        suggestions: ['λόγος', 'λογίζομαι'],
+      });
+
+      await expect(promise).resolves.toEqual({
+        entries: [],
+        suggestions: ['λόγος', 'λογίζομαι'],
+      });
     });
 
     it('throws when worker returns an error response', async () => {
@@ -371,8 +389,8 @@ describe('SearchEngine', () => {
       const [result1, result2, result3] = await Promise.all([promise1, promise2, promise3]);
 
       // Each request resolved with its own correct data
-      expect(result1).toHaveLength(1);
-      expect(result1[0].lemma).toBe('λόγος');
+      expect(result1.entries).toHaveLength(1);
+      expect(result1.entries[0].lemma).toBe('λόγος');
 
       expect(result2).toEqual(['ἀρετή', 'ἀρχή']);
 
@@ -395,7 +413,7 @@ describe('SearchEngine', () => {
       });
 
       const result1 = await promise1;
-      expect(result1).toEqual([]);
+      expect(result1).toEqual({ entries: [], suggestions: [] });
 
       // Second request should still be pending — timeout proves it
       vi.advanceTimersByTime(5001);
