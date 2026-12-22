@@ -77,6 +77,10 @@ body {
   box-shadow: var(--shadow-md), var(--shadow-glow);
 }
 
+.setup-button[hidden] {
+  display: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .setup-button:hover {
     background: var(--color-primary-hover);

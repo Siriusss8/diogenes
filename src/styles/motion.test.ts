@@ -158,3 +158,11 @@ describe('setup progress bar', () => {
     expect(main).not.toContain('style.width');
   });
 });
+
+describe('setup button', () => {
+  it('should disappear when hidden, so setup cannot be started twice', () => {
+    // Its own display value would otherwise override the hidden attribute.
+    // jsdom doesn't reproduce that, so check the rule itself.
+    expect(declared('setup', '.setup-button[hidden]')).toMatch(/display:\s*none/);
+  });
+});
