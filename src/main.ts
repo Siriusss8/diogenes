@@ -28,6 +28,18 @@ function registerServiceWorker(): void {
 const BATCH_SIZE = 500
 
 /**
+ * Let the browser draw the latest progress before more blocking work. Nobody is
+ * watching a hidden tab, and its timers and frames are held back, so don't wait.
+ */
+function nextPaint(): Promise<void> {
+  if (document.hidden) return Promise.resolve()
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0))
+    setTimeout(resolve, 100)
+  })
+}
+
+/**
  * Render the setup UI and run the setup pipeline.
  * Uses the same engine (and thus the same worker) for both setup and search.
  */
@@ -42,14 +54,14 @@ async function runSetup(engine: SearchEngine): Promise<void> {
         After setup, the dictionary works entirely offline.
       </p>
       <button id="start-setup" class="setup-button">Start Setup</button>
-      <div id="setup-progress" class="setup-progress" hidden>
+      <div id="setup-progress" class="setup-progress" tabindex="-1" hidden>
         <div class="progress-phase" id="progress-phase">Preparing...</div>
         <div class="progress-bar-container">
-          <div class="progress-bar" id="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+          <div class="progress-bar" id="progress-bar" role="progressbar" aria-labelledby="progress-phase" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
         </div>
         <div class="progress-detail" id="progress-detail"></div>
       </div>
-      <div id="setup-error" class="setup-error" hidden></div>
+      <div id="setup-error" class="setup-error" role="alert" hidden></div>
     </div>
   `
 
@@ -70,13 +82,17 @@ async function runSetup(engine: SearchEngine): Promise<void> {
   }
 
   function showError(message: string) {
-    errorSection.textContent = `Error: ${message}`
+    errorSection.textContent = message
     errorSection.hidden = false
   }
 
   startBtn.addEventListener('click', async () => {
     startBtn.hidden = true
+    errorSection.hidden = true
     progressSection.hidden = false
+    // The button that had focus is gone
+    progressSection.focus()
+    let downloading = true
 
     try {
       // Phase 1: Download all 27 LSJ XML files
@@ -112,7 +128,9 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       })
 
       // Phase 3: Parse LSJ XML files
+      downloading = false
       showProgress('Parsing lexicon data...', 'Processing entries...', 45)
+      await nextPaint()
       const entries: DictionaryEntry[] = []
       for (let i = 0; i < lsjChunks.length; i++) {
         parseLSJStream(lsjChunks[i], (entry) => {
@@ -120,13 +138,12 @@ async function runSetup(engine: SearchEngine): Promise<void> {
           entry.id = entries.length + 1
           entries.push(entry)
         })
-        if (i % 5 === 0) {
-          showProgress(
-            'Parsing lexicon data...',
-            `${entries.length} entries (file ${i + 1}/${lsjChunks.length})`,
-            45 + ((i + 1) / lsjChunks.length) * 10,
-          )
-        }
+        showProgress(
+          'Parsing lexicon data...',
+          `${entries.length} entries (file ${i + 1}/${lsjChunks.length})`,
+          45 + ((i + 1) / lsjChunks.length) * 10,
+        )
+        await nextPaint()
       }
       showProgress('Parsing lexicon data...', `${entries.length} entries parsed`, 55)
 
@@ -135,12 +152,14 @@ async function runSetup(engine: SearchEngine): Promise<void> {
 
       // Phase 4: Parse shortdefs
       showProgress('Parsing short definitions...', '', 55)
+      await nextPaint()
       const shortdefsText = decoder.decode(shortdefsData)
       const shortdefs: ShortDefEntry[] = parseShortdefs(shortdefsText)
       showProgress('Parsing short definitions...', `${shortdefs.length} definitions parsed`, 58)
 
       // Phase 5: Build shortdef lookup
       showProgress('Compiling database...', 'Preparing entries...', 60)
+      await nextPaint()
       const shortDefMap = new Map<string, string>()
       for (const sd of shortdefs) {
         if (!shortDefMap.has(sd.lemma)) {
@@ -223,10 +242,14 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       const shell = await showApp(engine)
       if (wordFormsFailed) shell.showNotice(WORD_FORMS_FAILED)
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      showError(message)
+      console.error('[Setup] Failed:', err)
+      showError(downloading
+        ? 'The dictionary could not be downloaded. Check your internet connection, then try again.'
+        : 'The dictionary could not be built on this device. Try again, and free up some storage if it keeps failing.')
+      progressSection.hidden = true
       startBtn.hidden = false
       startBtn.textContent = 'Retry Setup'
+      startBtn.focus()
     }
   })
 }

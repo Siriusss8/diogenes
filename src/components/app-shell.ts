@@ -8,6 +8,7 @@ import './bookmarks-panel';
 import './virtual-keyboard';
 import './morph-results';
 import './history-panel';
+import './credits-panel';
 import { SearchBar } from './search-bar';
 import { SearchResults } from './search-results';
 import { DictEntry } from './dict-entry';
@@ -15,18 +16,27 @@ import { BookmarksPanel } from './bookmarks-panel';
 import { VirtualKeyboard } from './virtual-keyboard';
 import { MorphResults } from './morph-results';
 import { HistoryPanel } from './history-panel';
+import { createThemeManager } from '@/lib/theme-manager';
+import type { ThemeManager } from '@/lib/theme-manager';
 import { BOX_SIZING } from '@/styles/box-sizing';
+import { icon } from './icons';
+
+/** The panels that open under a header button. Only one is open at a time. */
+type Popover = 'history' | 'bookmarks';
+
+const START_HINT = 'Look up a word to read its entry here.';
 
 /**
  * `<app-shell>` Web Component
  *
  * Top-level layout container that orchestrates:
  * - `<search-bar>` at the top
- * - `<virtual-keyboard>` below the header (toggled)
+ * - `<virtual-keyboard>` at the foot of the screen (toggled)
  * - `<search-results>` panel (left on desktop, top on mobile)
  * - `<dict-entry>` panel (right on desktop, bottom on mobile)
  * - `<morph-results>` in the entry panel (shown on zero dict results)
- * - `<history-panel>` popover below the header
+ * - `<history-panel>` and `<bookmarks-panel>` popovers below the header
+ * - `<credits-panel>` in a dialog, opened from the entry panel
  *
  * Responsive layout:
  * - Mobile (< 768px): single column, stacked vertically
@@ -39,8 +49,10 @@ import { BOX_SIZING } from '@/styles/box-sizing';
  * - autocomplete-cancel → ignore the reply to an earlier autocomplete-request
  * - entry-select → set entry on dict-entry
  * - suggestion-select → trigger new search
- * - lookup-lemma → call searchEngine.lookupLemma() → set entry
- * - key-press (virtual keyboard) → insertChar on search bar
+ * - lookup-lemma → call searchEngine.lookupLemma() → set entry, or search if
+ *   there is no such entry
+ * - key-press, mark-press, delete-press, search-press (virtual keyboard) → edit
+ *   or submit the search bar
  * - history-select → close history and trigger new search
  *
  * Properties:
@@ -50,8 +62,8 @@ export class AppShell extends HTMLElement {
   private _shadow: ShadowRoot;
   private _searchEngine: SearchEngine | null = null;
   private _bookmarkedLemmas: Set<string> = new Set();
-  private _bookmarksPanelVisible = false;
-  private _historyPanelVisible = false;
+  private _openPopover: Popover | null = null;
+  private _theme: ThemeManager = createThemeManager();
   private _keyboardVisible = false;
   /** Identify the latest requests, so replies to older ones can be ignored. */
   private _latestSearch = 0;
@@ -79,6 +91,9 @@ export class AppShell extends HTMLElement {
     this.render();
     this.attachListeners();
     document.addEventListener('pointerdown', this.handleOutsidePress);
+    this.updateThemeToggle();
+    // On touch, this would open the keyboard before anyone asked for it
+    if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) this.searchBarEl?.focus();
   }
 
   disconnectedCallback(): void {
@@ -102,10 +117,6 @@ export class AppShell extends HTMLElement {
     return this._shadow.querySelector('bookmarks-panel') as BookmarksPanel | null;
   }
 
-  private get bookmarksToggleEl(): HTMLButtonElement | null {
-    return this._shadow.querySelector('.bookmarks-toggle') as HTMLButtonElement | null;
-  }
-
   private get virtualKeyboardEl(): VirtualKeyboard | null {
     return this._shadow.querySelector('virtual-keyboard') as VirtualKeyboard | null;
   }
@@ -122,20 +133,12 @@ export class AppShell extends HTMLElement {
     return this._shadow.querySelector('history-panel') as HistoryPanel | null;
   }
 
-  private get historySectionEl(): HTMLElement | null {
-    return this._shadow.querySelector('.history-section');
-  }
-
   private get entryPanelEl(): HTMLElement | null {
     return this._shadow.querySelector('.entry-panel');
   }
 
   private get backToResultsEl(): HTMLButtonElement | null {
     return this._shadow.querySelector('.back-to-results');
-  }
-
-  private get historyToggleEl(): HTMLButtonElement | null {
-    return this._shadow.querySelector('.history-toggle') as HTMLButtonElement | null;
   }
 
   private get keyboardToggleEl(): HTMLButtonElement | null {
@@ -152,21 +155,24 @@ export class AppShell extends HTMLElement {
             <span class="brand-name">Diogenes</span>
           </div>
           <search-bar></search-bar>
-          <button class="keyboard-toggle" aria-label="Toggle virtual keyboard" aria-expanded="${this._keyboardVisible}" aria-controls="keyboard-section"><span class="btn-icon" aria-hidden="true">⌨</span></button>
+          <button class="keyboard-toggle" aria-label="Toggle virtual keyboard" aria-expanded="${this._keyboardVisible}" aria-controls="keyboard-section">${icon('keyboard')}</button>
           <div class="history-anchor">
-            <button class="history-toggle" aria-label="Toggle history panel" aria-expanded="${this._historyPanelVisible}" aria-controls="history-section"><span class="btn-icon" aria-hidden="true">⟲</span><span class="btn-label">History</span></button>
-            <section id="history-section" class="history-section${this._historyPanelVisible ? '' : ' hidden'}" aria-label="History section">
+            <button class="history-toggle" aria-label="Toggle history panel" aria-expanded="false" aria-controls="history-section">${icon('history')}<span class="btn-label">History</span></button>
+            <section id="history-section" class="history-section hidden" aria-label="History section">
               <history-panel></history-panel>
             </section>
           </div>
-          <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section"><span class="btn-icon" aria-hidden="true">✧</span><span class="btn-label">Saved</span></button>
+          <div class="bookmarks-anchor">
+            <button class="bookmarks-toggle" aria-label="Toggle saved words" aria-expanded="false" aria-controls="bookmarks-section">${icon('star')}<span class="btn-label">Saved</span></button>
+            <section id="bookmarks-section" class="bookmarks-section hidden" aria-label="Bookmarks section">
+              <bookmarks-panel></bookmarks-panel>
+            </section>
+          </div>
+          <button class="theme-toggle" type="button"></button>
         </header>
         <p class="notice" hidden><span role="status"></span> <span aria-hidden="true"></span></p>
         <section id="keyboard-section" class="keyboard-section${this._keyboardVisible ? '' : ' hidden'}" aria-label="Virtual keyboard section">
           <virtual-keyboard></virtual-keyboard>
-        </section>
-        <section id="bookmarks-section" class="bookmarks-section${this._bookmarksPanelVisible ? '' : ' hidden'}" aria-label="Bookmarks section">
-          <bookmarks-panel></bookmarks-panel>
         </section>
         <main class="app-main">
           <section class="results-panel" aria-label="Search results">
@@ -180,8 +186,16 @@ export class AppShell extends HTMLElement {
             <button class="back-to-results" type="button" hidden><span aria-hidden="true">↑</span> Back to results</button>
             <morph-results class="hidden"></morph-results>
             <dict-entry></dict-entry>
+            <div class="entry-empty">
+              <p class="entry-hint">${START_HINT}</p>
+              <button class="credits-link" type="button">Data sources</button>
+            </div>
           </section>
         </main>
+        <dialog class="credits-dialog" aria-label="Data sources">
+          <button class="credits-close" type="button" aria-label="Close">${icon('close')}</button>
+          <credits-panel></credits-panel>
+        </dialog>
       </div>
     `;
   }
@@ -191,11 +205,9 @@ export class AppShell extends HTMLElement {
     const searchResults = this.searchResultsEl;
     const dictEntry = this.dictEntryEl;
     const bookmarksPanel = this.bookmarksPanelEl;
-    const bookmarksToggle = this.bookmarksToggleEl;
     const virtualKeyboard = this.virtualKeyboardEl;
     const morphResults = this.morphResultsEl;
     const historyPanel = this.historyPanelEl;
-    const historyToggle = this.historyToggleEl;
     const keyboardToggle = this.keyboardToggleEl;
 
     if (searchBar) {
@@ -252,19 +264,45 @@ export class AppShell extends HTMLElement {
       bookmarksPanel.addEventListener('bookmark-remove', ((e: CustomEvent) => {
         this.handleBookmarkRemove(e.detail.lemma);
       }) as EventListener);
+
+      bookmarksPanel.addEventListener('bookmark-restore', ((e: CustomEvent) => {
+        this.handleBookmarkAdd(e.detail.lemma, e.detail.timestamp);
+      }) as EventListener);
     }
 
-    if (bookmarksToggle) {
-      bookmarksToggle.addEventListener('click', () => {
-        this.toggleBookmarksPanel();
+    for (const name of ['history', 'bookmarks'] as const) {
+      this._shadow.querySelector(`.${name}-toggle`)?.addEventListener('click', () => {
+        this.setPopover(this._openPopover === name ? null : name);
+      });
+      this._shadow.querySelector(`.${name}-anchor`)?.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key === 'Escape') this.closePopover();
       });
     }
 
-    // Virtual keyboard: forward key-press to search bar
+    this._shadow.querySelector('.theme-toggle')?.addEventListener('click', () => {
+      this._theme.toggle();
+      this.updateThemeToggle();
+    });
+
+    this._shadow.querySelector('.credits-link')?.addEventListener('click', () => this.showCredits());
+    dictEntry?.addEventListener('show-credits', () => this.showCredits());
+    const credits = this.creditsDialogEl;
+    credits?.querySelector('.credits-close')?.addEventListener('click', () => credits.close());
+    // The dialog has no padding, so only a press on the backdrop targets it
+    credits?.addEventListener('click', (e) => {
+      if (e.target === credits) credits.close();
+    });
+
+    // Virtual keyboard: forward keys to the search bar
     if (virtualKeyboard && searchBar) {
       virtualKeyboard.addEventListener('key-press', ((e: CustomEvent) => {
         searchBar.insertChar(e.detail.char);
       }) as EventListener);
+      virtualKeyboard.addEventListener('mark-press', ((e: CustomEvent) => {
+        searchBar.applyMark(e.detail.mark);
+      }) as EventListener);
+      virtualKeyboard.addEventListener('delete-press', () => searchBar.deleteBack());
+      virtualKeyboard.addEventListener('search-press', () => searchBar.submit());
     }
 
     // The section shows and hides as a whole, so its keys stay rendered and
@@ -293,30 +331,17 @@ export class AppShell extends HTMLElement {
     // History panel: re-search on item click
     if (historyPanel) {
       historyPanel.addEventListener('history-select', ((e: CustomEvent) => {
-        this.closeHistoryPanel();
+        this.closePopover();
         this.searchFor(e.detail.query);
       }) as EventListener);
-
-      this.historySectionEl?.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') this.closeHistoryPanel();
-      });
-    }
-
-    if (historyToggle) {
-      historyToggle.addEventListener('click', () => {
-        this.toggleHistoryPanel();
-      });
-      historyToggle.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') this.closeHistoryPanel();
-      });
     }
   }
 
   /** Search for a word picked outside the search bar, and show it there too. */
-  private searchFor(query: string): void {
+  private async searchFor(query: string): Promise<void> {
     const searchBar = this.searchBarEl;
     if (searchBar) searchBar.value = query;
-    this.handleSearch(query);
+    await this.handleSearch(query);
   }
 
   /**
@@ -362,10 +387,12 @@ export class AppShell extends HTMLElement {
       const spelledAlike = entries.some(entry => this.isSpelledAlike(query, entry.lemma));
       const match = this.findExactMatch(query, entries)
         ?? (!spelledAlike && headwords.length === 1 ? headwords[0] : null);
-      if (match) searchResults?.select(match);
       this.hideMorphResults();
       this.openEntry(match);
       this.showMorphResults(analyses);
+      this.setEntryHint(entries.length > 0
+        ? 'Choose a word from the results to read its entry.'
+        : `No entry for \u201C${query}\u201D.`);
 
       // Record in history
       this.addToHistory(query);
@@ -499,6 +526,9 @@ export class AppShell extends HTMLElement {
       dictEntry.bookmarked = entry !== null && this._bookmarkedLemmas.has(entry.lemma);
     }
 
+    this.searchResultsEl?.select(entry);
+    this.updateEntryHint();
+
     const backToResults = this.backToResultsEl;
     if (backToResults) backToResults.hidden = entry === null;
 
@@ -506,34 +536,60 @@ export class AppShell extends HTMLElement {
     if (panel) panel.scrollTop = 0;
   }
 
-  /** On narrow screens the entry sits below the results, so go to it. */
+  private setEntryHint(hint: string): void {
+    const el = this._shadow.querySelector('.entry-hint');
+    if (el) el.textContent = hint;
+    this.updateEntryHint();
+  }
+
+  /** Show the hint only while the entry panel has nothing else in it. */
+  private updateEntryHint(): void {
+    const empty = this._shadow.querySelector<HTMLElement>('.entry-empty');
+    if (!empty) return;
+    const inUse = this.dictEntryEl?.entry || !this.morphResultsEl?.classList.contains('hidden');
+    empty.hidden = Boolean(inUse) || !empty.querySelector('.entry-hint')?.textContent;
+  }
+
+  /** On narrow screens the panels are stacked, so go to the one that changed. */
   private revealEntry(): void {
+    this.revealPanel(this.entryPanelEl);
+  }
+
+  private revealPanel(panel: HTMLElement | null): void {
     if (window.matchMedia?.('(max-width: 767.98px)').matches) {
-      this.entryPanelEl?.scrollIntoView({ block: 'start' });
+      panel?.scrollIntoView({ block: 'start' });
     }
   }
 
   private async handleLookupLemma(lemma: string): Promise<void> {
     if (!this._searchEngine) return;
+    const lookup = ++this._latestSearch;
 
     try {
       const entry = await this._searchEngine.lookupLemma(lemma);
+      if (lookup !== this._latestSearch) return;
       if (entry) {
-        const listed = this.searchResultsEl?.results.find(result => result.id === entry.id);
-        if (listed) this.searchResultsEl?.select(listed);
         this.openEntry(entry);
         this.revealEntry();
+        return;
       }
+      // Dictionaries refer to forms they don't list, so look for close matches
+      await this.searchFor(lemma);
+      this.revealPanel(this.dictEntryEl?.entry
+        ? this.entryPanelEl
+        : this._shadow.querySelector('.results-panel'));
     } catch {
       // Silently handle lookup errors
     }
   }
 
-  private async handleBookmarkAdd(lemma: string): Promise<void> {
+  private async handleBookmarkAdd(lemma: string, timestamp?: number): Promise<void> {
     if (!this._searchEngine) return;
 
     try {
-      const items = await this._searchEngine.addBookmark(lemma);
+      const items = await (timestamp === undefined
+        ? this._searchEngine.addBookmark(lemma)
+        : this._searchEngine.addBookmark(lemma, timestamp));
       this.updateBookmarkState(items);
     } catch {
       // Silently handle bookmark errors
@@ -552,17 +608,8 @@ export class AppShell extends HTMLElement {
   }
 
   private async handleBookmarkSelect(lemma: string): Promise<void> {
-    if (!this._searchEngine) return;
-
-    try {
-      const entry = await this._searchEngine.lookupLemma(lemma);
-      if (entry) {
-        this.openEntry(entry);
-        this.revealEntry();
-      }
-    } catch {
-      // Silently handle lookup errors
-    }
+    this.closePopover();
+    await this.handleLookupLemma(lemma);
   }
 
   private async loadBookmarks(): Promise<void> {
@@ -590,46 +637,46 @@ export class AppShell extends HTMLElement {
     }
   }
 
-  private toggleBookmarksPanel(): void {
-    this._bookmarksPanelVisible = !this._bookmarksPanelVisible;
-
-    const section = this._shadow.querySelector('.bookmarks-section');
-    if (section) {
-      section.classList.toggle('hidden', !this._bookmarksPanelVisible);
-    }
-
-    const toggle = this.bookmarksToggleEl;
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', String(this._bookmarksPanelVisible));
+  /** Open one popover and close the other, or close both. */
+  private setPopover(open: Popover | null): void {
+    // Its button is about to disappear with the panel
+    if (this._openPopover === 'bookmarks') this.bookmarksPanelEl?.dismissUndo();
+    this._openPopover = open;
+    for (const name of ['history', 'bookmarks'] as const) {
+      this._shadow.querySelector(`.${name}-section`)?.classList.toggle('hidden', name !== open);
+      this._shadow.querySelector(`.${name}-toggle`)?.setAttribute('aria-expanded', String(name === open));
     }
   }
 
-  private toggleHistoryPanel(): void {
-    this._historyPanelVisible = !this._historyPanelVisible;
-
-    const section = this.historySectionEl;
-    if (section) {
-      section.classList.toggle('hidden', !this._historyPanelVisible);
-    }
-
-    const toggle = this.historyToggleEl;
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', String(this._historyPanelVisible));
-    }
-  }
-
-  /** Close history and hand focus back to its button. */
-  private closeHistoryPanel(): void {
-    if (!this._historyPanelVisible) return;
-    this.toggleHistoryPanel();
-    this.historyToggleEl?.focus();
+  /** Close the open popover and hand focus back to its button. */
+  private closePopover(): void {
+    const name = this._openPopover;
+    if (!name) return;
+    this.setPopover(null);
+    this._shadow.querySelector<HTMLElement>(`.${name}-toggle`)?.focus();
   }
 
   private handleOutsidePress = (e: Event): void => {
-    if (!this._historyPanelVisible) return;
-    const anchor = this._shadow.querySelector('.history-anchor');
-    if (anchor && !e.composedPath().includes(anchor)) this.toggleHistoryPanel();
+    if (!this._openPopover) return;
+    const anchor = this._shadow.querySelector(`.${this._openPopover}-anchor`);
+    if (anchor && !e.composedPath().includes(anchor)) this.setPopover(null);
   };
+
+  private get creditsDialogEl(): HTMLDialogElement | null {
+    return this._shadow.querySelector('.credits-dialog');
+  }
+
+  private showCredits(): void {
+    this.creditsDialogEl?.showModal();
+  }
+
+  private updateThemeToggle(): void {
+    const toggle = this._shadow.querySelector('.theme-toggle');
+    if (!toggle) return;
+    const isDark = this._theme.getTheme() === 'dark';
+    toggle.innerHTML = icon(isDark ? 'sun' : 'moon');
+    toggle.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  }
 
   private toggleKeyboard(): void {
     this._keyboardVisible = !this._keyboardVisible;
@@ -643,6 +690,9 @@ export class AppShell extends HTMLElement {
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(this._keyboardVisible));
     }
+
+    const searchBar = this.searchBarEl;
+    if (searchBar) searchBar.onScreenKeyboard = this._keyboardVisible;
 
     this.updateKeyboardSpace();
   }
@@ -729,16 +779,14 @@ export class AppShell extends HTMLElement {
 
       .keyboard-toggle,
       .history-toggle,
-      .bookmarks-toggle {
+      .bookmarks-toggle,
+      .theme-toggle {
         gap: 0;
         padding: var(--space-2, 0.5rem);
         min-width: var(--tap-target-min, 44px);
         justify-content: center;
       }
 
-      .btn-icon {
-        font-size: 1.125rem;
-      }
     }
 
     .app-header search-bar {
@@ -747,7 +795,8 @@ export class AppShell extends HTMLElement {
 
     .keyboard-toggle,
     .history-toggle,
-    .bookmarks-toggle {
+    .bookmarks-toggle,
+    .theme-toggle {
       display: inline-flex;
       align-items: center;
       gap: var(--space-2, 0.5rem);
@@ -767,21 +816,47 @@ export class AppShell extends HTMLElement {
       white-space: nowrap;
     }
 
-    .keyboard-toggle:hover,
-    .history-toggle:hover,
-    .bookmarks-toggle:hover {
+    .app-header .icon {
+      font-size: 1.125rem;
+      flex-shrink: 0;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .keyboard-toggle:hover,
+      .history-toggle:hover,
+      .bookmarks-toggle:hover,
+      .theme-toggle:hover,
+      .credits-link:hover,
+      .credits-close:hover {
+        color: var(--color-primary);
+      }
+
+      .back-to-results:hover {
+        background: var(--color-surface-hover);
+      }
+    }
+
+    /* Show which button the open panel belongs to */
+    .keyboard-toggle[aria-expanded="true"],
+    .history-toggle[aria-expanded="true"],
+    .bookmarks-toggle[aria-expanded="true"] {
       color: var(--color-primary);
+      box-shadow: inset 0 -2px 0 var(--color-primary);
     }
 
     .keyboard-toggle:active,
     .history-toggle:active,
-    .bookmarks-toggle:active {
+    .bookmarks-toggle:active,
+    .theme-toggle:active {
       transform: scale(var(--press-scale, 0.97));
     }
 
     .keyboard-toggle:focus-visible,
     .history-toggle:focus-visible,
-    .bookmarks-toggle:focus-visible {
+    .bookmarks-toggle:focus-visible,
+    .theme-toggle:focus-visible,
+    .credits-link:focus-visible,
+    .credits-close:focus-visible {
       color: var(--color-primary);
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
@@ -836,10 +911,13 @@ export class AppShell extends HTMLElement {
       }
     }
 
+    .bookmarks-anchor,
     .history-anchor {
       position: relative;
     }
 
+    /* The panels grow out of their button, and leave a little faster */
+    .bookmarks-section,
     .history-section {
       position: absolute;
       top: calc(100% + var(--space-2, 0.5rem));
@@ -853,35 +931,37 @@ export class AppShell extends HTMLElement {
       border: 1px solid var(--color-border);
       border-radius: var(--radius-lg, 0.75rem);
       box-shadow: var(--shadow-lg);
+      transform-origin: top right;
+      transition: opacity 150ms var(--ease-out, ease-out), transform 150ms var(--ease-out, ease-out);
+    }
+
+    .bookmarks-section.hidden,
+    .history-section.hidden {
+      visibility: hidden;
+      opacity: 0;
+      transform: scale(0.97);
+      transition: opacity 100ms var(--ease-out, ease-out), transform 100ms var(--ease-out, ease-out), visibility 0s 100ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bookmarks-section.hidden,
+      .history-section.hidden {
+        transform: none;
+      }
     }
 
     /* Span the header where there is no room beside the button */
     @media (max-width: 600px) {
+      .bookmarks-anchor,
       .history-anchor {
         position: static;
       }
 
+      .bookmarks-section,
       .history-section {
         left: 0;
         width: auto;
       }
-    }
-
-    .history-section.hidden {
-      display: none;
-    }
-
-    .bookmarks-section {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
-      margin-bottom: var(--space-4, 1rem);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-    }
-
-    .bookmarks-section.hidden {
-      display: none;
     }
 
     .app-main {
@@ -981,6 +1061,73 @@ export class AppShell extends HTMLElement {
       font-variant-numeric: tabular-nums;
     }
 
+    .entry-empty {
+      padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
+      text-align: center;
+    }
+
+    .entry-empty[hidden] {
+      display: none;
+    }
+
+    .entry-hint {
+      margin: 0 0 var(--space-2, 0.5rem);
+      text-wrap: balance;
+      color: var(--color-text-secondary);
+      line-height: var(--leading-normal, 1.5);
+    }
+
+    .credits-link,
+    .credits-close {
+      min-width: var(--tap-target-min, 44px);
+      min-height: var(--tap-target-min, 44px);
+      font-family: var(--font-ui);
+      font-size: var(--text-sm, 0.875rem);
+      color: var(--color-text-muted);
+      background: none;
+      border: none;
+      border-radius: var(--radius-md, 0.5rem);
+      cursor: pointer;
+      transition: color var(--transition-fast);
+    }
+
+    .credits-link {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    .credits-dialog {
+      width: min(640px, calc(100vw - 2rem));
+      max-height: min(640px, calc(100vh - 2rem));
+      padding: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      color: var(--color-text);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg, 0.75rem);
+      box-shadow: var(--shadow-lg);
+      transition: opacity 200ms var(--ease-out, ease-out), transform 200ms var(--ease-out, ease-out);
+    }
+
+    .credits-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.5);
+    }
+
+    @starting-style {
+      .credits-dialog[open] {
+        opacity: 0;
+        transform: scale(var(--press-scale, 0.97));
+      }
+    }
+
+    .credits-close {
+      position: absolute;
+      top: var(--space-2, 0.5rem);
+      right: var(--space-2, 0.5rem);
+      font-size: 1.125rem;
+    }
+
     .entry-panel morph-results {
       border-bottom: 1px solid var(--color-border);
     }
@@ -1002,12 +1149,6 @@ export class AppShell extends HTMLElement {
         flex-direction: row;
         flex: 1 1 0;
         min-height: 200px;
-      }
-
-      .bookmarks-section {
-        min-height: 0;
-        max-height: 40vh;
-        overflow-y: auto;
       }
 
       .results-panel {

@@ -212,7 +212,7 @@ describe('DictEntry Web Component', () => {
       const el = getComponent();
       el.entry = entryWithRef('Hdt. 1.1');
       const html = refHtml(el);
-      expect(html).toContain('<abbr title="Herodotus">Hdt.</abbr>');
+      expect(html).toContain('<abbr data-full="Herodotus" tabindex="0">Hdt.</abbr>');
     });
 
     it('does NOT expand ambiguous single-letter abbreviations like "R."', () => {
@@ -221,7 +221,7 @@ describe('DictEntry Web Component', () => {
       el.entry = entryWithRef('Paul.Al. R. 3');
       const html = refHtml(el);
       expect(html).not.toContain('Republic');
-      expect(html).not.toContain('<abbr title="Republic"');
+      expect(html).not.toContain('data-full="Republic"');
     });
 
     it('does not expand single-letter "P." as Pythian Odes', () => {
@@ -244,8 +244,8 @@ describe('DictEntry Web Component', () => {
       el.entry = entryWithRef('Ar.Pl. 100');
       const html = refHtml(el);
       // Should tooltip the whole "Ar.Pl." as Plutus, not "Ar." as Aristophanes.
-      expect(html).toContain('<abbr title="Plutus">Ar.Pl.</abbr>');
-      expect(html).not.toContain('<abbr title="Aristophanes">');
+      expect(html).toContain('<abbr data-full="Plutus" tabindex="0">Ar.Pl.</abbr>');
+      expect(html).not.toContain('data-full="Aristophanes"');
     });
   });
 
@@ -415,12 +415,10 @@ describe('DictEntry keeps the reader in place', () => {
     expect(root.activeElement).toBe(button);
     expect(button.classList.contains('bookmarked')).toBe(true);
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.textContent).toBe('✦');
 
     el.bookmarked = false;
     expect(button.classList.contains('bookmarked')).toBe(false);
     expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.textContent).toBe('✧');
   });
 
   it('should toggle a sense from its label but not from its definition', () => {
@@ -456,5 +454,18 @@ describe('DictEntry without numbered senses', () => {
     expect(sense.textContent!.trim()).toBe('φανεράν, Hsch.');
     expect(sense.querySelector('.inline-cit')).not.toBeNull();
     expect(sense.querySelector('.sense-label')).toBeNull();
+  });
+});
+
+describe('DictEntry data credit', () => {
+  it('should name the LSJ source under the entry and open the full credits', () => {
+    const el = getComponent();
+    el.entry = createEntry({ source: 'lsj' });
+    const credit = el.shadowRoot!.querySelector<HTMLButtonElement>('.entry-credit button')!;
+    expect(credit.textContent).toContain('Perseus Digital Library, CC BY-SA 3.0');
+    const onShow = vi.fn();
+    el.addEventListener('show-credits', onShow);
+    credit.click();
+    expect(onShow).toHaveBeenCalledOnce();
   });
 });

@@ -161,9 +161,9 @@ describe('SearchBar Web Component', () => {
       el.addEventListener('autocomplete-request', handler);
 
       typeInInput(input, 'lo');
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(SearchBar.DEBOUNCE_MS / 2);
       typeInInput(input, 'log');
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(SearchBar.DEBOUNCE_MS / 2);
       typeInInput(input, 'logo');
       vi.advanceTimersByTime(SearchBar.DEBOUNCE_MS + 50);
 
@@ -496,5 +496,41 @@ describe('SearchBar keeps suggestions out of the way', () => {
     expect(getInput(el).value).toBe('λόγος');
     expect(getListbox(el).classList.contains('hidden')).toBe(true);
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('SearchBar edits from the on-screen keyboard', () => {
+  function setup(value: string, caret = value.length) {
+    document.body.innerHTML = '';
+    const el = document.createElement('search-bar') as SearchBar;
+    document.body.appendChild(el);
+    const input = el.shadowRoot!.querySelector('input')!;
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+    return { el, input };
+  }
+
+  it('should accent and delete the letter before the cursor', () => {
+    const { el, input } = setup('λογος', 2);
+    el.applyMark('acute');
+    expect([input.value, input.selectionStart]).toEqual(['λόγος', 2]);
+    el.deleteBack();
+    expect([input.value, input.selectionStart]).toEqual(['λγος', 1]);
+  });
+
+  it('should search for the text as typed', () => {
+    const { el } = setup('λόγος');
+    const onSubmit = vi.fn();
+    el.addEventListener('search-submit', onSubmit);
+    el.submit();
+    expect(onSubmit.mock.calls[0][0].detail.query).toBe('λόγος');
+  });
+
+  it("should keep the device's keyboard closed only while the Greek one is open", () => {
+    const { el, input } = setup('');
+    el.onScreenKeyboard = true;
+    expect(input.getAttribute('inputmode')).toBe('none');
+    el.onScreenKeyboard = false;
+    expect(input.hasAttribute('inputmode')).toBe(false);
   });
 });

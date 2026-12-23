@@ -328,7 +328,7 @@ describe('Accessibility Audit', () => {
       expect(toggle!.getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('individual keys have aria-label', () => {
+    it('individual keys have a name', () => {
       const el = document.createElement('virtual-keyboard') as VirtualKeyboard;
       document.body.appendChild(el);
       const shadow = getShadow(el);
@@ -336,7 +336,7 @@ describe('Accessibility Audit', () => {
       const keys = shadow.querySelectorAll('.key');
       expect(keys.length).toBeGreaterThan(0);
       keys.forEach(key => {
-        expect(key.getAttribute('aria-label')).toMatch(/^Insert .+$/);
+        expect(key.getAttribute('aria-label') ?? key.textContent!.trim()).toBeTruthy();
       });
     });
 

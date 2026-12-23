@@ -268,3 +268,63 @@ describe('BookmarksPanel Web Component', () => {
     });
   });
 });
+
+describe('BookmarksPanel removal', () => {
+  const items = ['α', 'β', 'γ'].map((lemma, i) => ({ id: i + 1, lemma, timestamp: 30 - i }));
+
+  /** A panel whose removals and undos are carried out, as the app does. */
+  function setup(saved = items) {
+    document.body.innerHTML = '';
+    const el = document.createElement('bookmarks-panel') as BookmarksPanel;
+    document.body.appendChild(el);
+    el.items = saved;
+    el.addEventListener('bookmark-remove', ((e: CustomEvent) => {
+      el.items = el.items.filter(item => item.lemma !== e.detail.lemma);
+    }) as EventListener);
+    el.addEventListener('bookmark-restore', ((e: CustomEvent) => {
+      el.items = [...el.items, { id: 9, ...e.detail }].sort((a, b) => b.timestamp - a.timestamp);
+    }) as EventListener);
+    const root = el.shadowRoot!;
+    return {
+      el,
+      root,
+      undo: () => root.querySelector<HTMLButtonElement>('.undo-button'),
+      focused: () => root.activeElement?.textContent?.trim(),
+      remove: (lemma: string) => {
+        const button = root.querySelector<HTMLButtonElement>(`.remove-button[data-lemma="${lemma}"]`)!;
+        button.focus();
+        button.click();
+      },
+    };
+  }
+
+  it('should move focus to the row that takes its place', () => {
+    const { remove, focused } = setup();
+    remove('β');
+    expect(focused()).toBe('γ');
+    remove('γ');
+    expect(focused()).toBe('α');
+    remove('α');
+    expect(focused()).toBe('Undo');
+  });
+
+  it('should put a word back where it was', () => {
+    const { el, root, remove, undo, focused } = setup();
+    remove('β');
+    expect(root.querySelector('.undo')!.textContent).toContain('Removed β');
+    undo()!.focus();
+    undo()!.click();
+    expect(el.items.map(item => item.lemma)).toEqual(['α', 'β', 'γ']);
+    expect(undo()).toBeNull();
+    expect(focused()).toBe('β');
+  });
+
+  it('should not offer to undo a removal made elsewhere, or once dismissed', () => {
+    const { el, remove, undo } = setup();
+    el.items = items.slice(1);
+    expect(undo()).toBeNull();
+    remove('β');
+    el.dismissUndo();
+    expect(undo()).toBeNull();
+  });
+});

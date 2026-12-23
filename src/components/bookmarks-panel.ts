@@ -1,5 +1,6 @@
 import type { BookmarkItem } from '@/types/index';
 import { BOX_SIZING } from '@/styles/box-sizing';
+import { icon } from './icons';
 
 /**
  * `<bookmarks-panel>` Web Component
@@ -11,6 +12,7 @@ import { BOX_SIZING } from '@/styles/box-sizing';
  * Events:
  *   - `bookmark-select`: Fired when a bookmark is clicked (detail: { lemma: string })
  *   - `bookmark-remove`: Fired when the remove button is clicked (detail: { lemma: string })
+ *   - `bookmark-restore`: Fired when a removal is undone (detail: { lemma: string, timestamp: number })
  *
  * Usage:
  *   const el = document.createElement('bookmarks-panel') as BookmarksPanel;
@@ -21,6 +23,10 @@ export class BookmarksPanel extends HTMLElement {
   private _items: BookmarkItem[] = [];
   private _shadow: ShadowRoot;
   private _storageAvailable = true;
+  /** The word asked to be removed, until the new list arrives. */
+  private _removing: BookmarkItem | null = null;
+  /** The last word removed here, which can still be put back. */
+  private _removed: BookmarkItem | null = null;
 
   constructor() {
     super();
@@ -32,8 +38,21 @@ export class BookmarksPanel extends HTMLElement {
   }
 
   set items(value: BookmarkItem[]) {
+    const isSaved = (item: BookmarkItem | null) => value.some(v => v.lemma === item?.lemma);
+    const removed = this._removing && !isSaved(this._removing) ? this._removing : null;
+    const index = this._items.findIndex(item => item.lemma === removed?.lemma);
+    const undone = this._removed && isSaved(this._removed) ? this._removed : null;
+
     this._items = value;
+    this._removing = null;
+    if (removed) this._removed = removed;
+    if (undone) this._removed = null;
+    const hadFocus = this._shadow.activeElement !== null;
     this.render();
+
+    if (!hadFocus) return;
+    if (removed) this.focusRow(index);
+    if (undone) this.focusRow(value.findIndex(item => item.lemma === undone.lemma));
   }
 
   get storageAvailable(): boolean {
@@ -54,10 +73,36 @@ export class BookmarksPanel extends HTMLElement {
       <style>${BookmarksPanel.styles}</style>
       <section class="bookmarks-panel" aria-label="Saved entries">
         <h2 class="panel-heading">Saved</h2>
+        ${this.renderUndo()}
         ${this.renderContent()}
       </section>
     `;
     this.attachListeners();
+    this.attachUndoListener();
+  }
+
+  private renderUndo(): string {
+    if (!this._removed) return '';
+    return `
+      <div class="undo" role="status">
+        <span>Removed <span class="undo-lemma" lang="grc">${this.escapeHtml(this._removed.lemma)}</span></span>
+        <button class="undo-button" type="button">Undo</button>
+      </div>
+    `;
+  }
+
+  /** Stop offering to undo the last removal. */
+  dismissUndo(): void {
+    if (!this._removed) return;
+    this._removed = null;
+    this.render();
+  }
+
+  /** Redrawing the list drops focus, so put it on the row now at this place. */
+  private focusRow(index: number): void {
+    const rows = this._shadow.querySelectorAll<HTMLElement>('.bookmark-button');
+    const next = rows[Math.min(index, rows.length - 1)] ?? this._shadow.querySelector<HTMLElement>('.undo-button');
+    next?.focus();
   }
 
   private renderContent(): string {
@@ -90,9 +135,8 @@ export class BookmarksPanel extends HTMLElement {
               class="remove-button"
               data-lemma="${this.escapeAttr(item.lemma)}"
               aria-label="Remove bookmark for ${this.escapeAttr(item.lemma)}"
-              title="Remove bookmark"
             >
-              <span class="remove-icon" aria-hidden="true">×</span>
+              ${icon('close')}
             </button>
           </li>
         `).join('')}
@@ -123,6 +167,7 @@ export class BookmarksPanel extends HTMLElement {
         const target = e.currentTarget as HTMLElement;
         const lemma = target.dataset.lemma;
         if (lemma) {
+          this._removing = this._items.find(item => item.lemma === lemma) ?? null;
           this.dispatchEvent(new CustomEvent('bookmark-remove', {
             detail: { lemma },
             bubbles: true,
@@ -130,6 +175,18 @@ export class BookmarksPanel extends HTMLElement {
           }));
         }
       });
+    });
+  }
+
+  private attachUndoListener(): void {
+    this._shadow.querySelector('.undo-button')?.addEventListener('click', () => {
+      if (!this._removed) return;
+      const { lemma, timestamp } = this._removed;
+      this.dispatchEvent(new CustomEvent('bookmark-restore', {
+        detail: { lemma, timestamp },
+        bubbles: true,
+        composed: true,
+      }));
     });
   }
 
@@ -215,9 +272,19 @@ export class BookmarksPanel extends HTMLElement {
       transition: background var(--transition-fast, 150ms ease);
     }
 
-    .bookmark-button:hover,
-    .bookmark-button:focus-visible {
-      background: var(--color-surface-hover, #f1f3f5);
+    @media (hover: hover) and (pointer: fine) {
+      .bookmark-button:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+      }
+
+      .undo-button:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+      }
+
+      .remove-button:hover {
+        background: var(--color-bg-tertiary, #e9ecef);
+        color: var(--color-error, #c92a2a);
+      }
     }
 
     .bookmark-button:focus-visible {
@@ -249,24 +316,57 @@ export class BookmarksPanel extends HTMLElement {
       transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
     }
 
-    .remove-button:hover,
-    .remove-button:focus-visible {
-      background: var(--color-bg-tertiary, #e9ecef);
-      color: var(--color-error, #c92a2a);
-    }
-
     .remove-button:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: -2px;
     }
 
     .remove-button:active {
+      transform: scale(var(--press-scale-icon, 0.92));
+    }
+
+    .remove-button .icon {
+      font-size: var(--text-base, 1rem);
+    }
+
+    .undo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2, 0.5rem);
+      margin-bottom: var(--space-2, 0.5rem);
+      padding-left: var(--space-3, 0.75rem);
+      font-size: var(--text-sm, 0.875rem);
+      color: var(--color-text-secondary, #495057);
+      background: var(--color-bg-secondary, #f8f9fa);
+      border-radius: var(--radius-md, 0.5rem);
+    }
+
+    .undo-lemma {
+      font-family: var(--font-greek, 'Noto Serif', serif);
+    }
+
+    .undo-button {
+      min-width: var(--tap-target-min, 44px);
+      min-height: var(--tap-target-min, 44px);
+      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      font: inherit;
+      font-weight: 600;
+      color: var(--color-primary, #4c6ef5);
+      background: none;
+      border: none;
+      border-radius: var(--radius-md, 0.5rem);
+      cursor: pointer;
+      transition: background var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
+    }
+
+    .undo-button:active {
       transform: scale(var(--press-scale, 0.97));
     }
 
-    .remove-icon {
-      font-size: var(--text-xl, 1.25rem);
-      line-height: 1;
+    .undo-button:focus-visible {
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: -2px;
     }
   `;
 }

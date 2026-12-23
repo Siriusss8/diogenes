@@ -87,10 +87,13 @@ describe('focus ring', () => {
     ['bookmarks-panel', '.bookmark-button'],
     ['bookmarks-panel', '.remove-button'],
     ['dict-entry', '.cross-ref-link'],
+    ['morph-results', '.lemma-button'],
+    ['search-results', '.suggestion-btn'],
   ])('%s %s should show it for the keyboard, not on hover', (part, selector) => {
     expect(declared(part, `${selector}:hover`)).toMatch(/background/);
     expect(declared(part, `${selector}:hover`)).not.toMatch(/outline/);
     expect(declared(part, `${selector}:focus-visible`)).toMatch(/outline:\s*2px solid/);
+    expect(declared(part, `${selector}:focus`)).toBe('');
   });
 });
 

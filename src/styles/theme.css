@@ -64,6 +64,8 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --press-scale: 0.97;
+  /* 3% of a lone icon is too little to see */
+  --press-scale-icon: 0.92;
 
   /* Tap target minimum (accessibility) */
   --tap-target-min: 44px;
@@ -72,6 +74,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --press-scale: 1;
+    --press-scale-icon: 1;
   }
 }
 
@@ -119,6 +122,10 @@
 [data-theme="light"] {
   color-scheme: light;
 
+  --shadow-sm: 0 1px 3px rgba(60, 50, 30, 0.08);
+  --shadow-md: 0 4px 12px rgba(60, 50, 30, 0.12);
+  --shadow-lg: 0 12px 40px rgba(60, 50, 30, 0.18);
+
   --color-bg: #faf8f5;
   --color-bg-secondary: #f2efe9;
   --color-bg-tertiary: #e8e3db;
@@ -158,6 +165,10 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
+
+    --shadow-sm: 0 1px 3px rgba(60, 50, 30, 0.08);
+    --shadow-md: 0 4px 12px rgba(60, 50, 30, 0.12);
+    --shadow-lg: 0 12px 40px rgba(60, 50, 30, 0.18);
 
     --color-bg: #faf8f5;
     --color-bg-secondary: #f2efe9;

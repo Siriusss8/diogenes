@@ -228,3 +228,48 @@ describe('Adding word forms to an existing dictionary', () => {
     expect(showNotice).toHaveBeenLastCalledWith(expect.stringMatching(/try again/));
   });
 });
+
+describe('Setup that fails', () => {
+  const page = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  beforeEach(async () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.doMock('./styles/theme.css', () => ({}));
+    vi.doMock('./style.css', () => ({}));
+    vi.doMock('./lib/search-engine', () => ({
+      createSearchEngine: () => ({ getStatus: async () => ({ setupRequired: true }) }),
+    }));
+    vi.doMock('./lib/download-manager', () => ({
+      SOURCE_URLS: { shortdefs: '/shortdefs' },
+      getLSJFileUrls: () => ['/lsj1.xml'],
+      resolveSourceUrl: (url: string) => url,
+    }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
+    await import('./main');
+    await vi.waitFor(() => expect(page('start-setup')).not.toBeNull());
+    page('start-setup').click();
+    await vi.waitFor(() => expect(page('setup-error').hidden).toBe(false));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should explain the problem without addresses or codes, and offer a retry', () => {
+    expect(page('setup-error').textContent).toContain('Check your internet connection');
+    expect(page('setup-error').textContent).not.toMatch(/http|503|lsj1/i);
+    expect(page('setup-progress').hidden).toBe(true);
+    expect(document.activeElement).toBe(page('start-setup'));
+  });
+
+  it('should clear the old error when trying again', () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    page('start-setup').click();
+    expect(page('setup-error').hidden).toBe(true);
+    expect(page('setup-progress').hidden).toBe(false);
+  });
+});

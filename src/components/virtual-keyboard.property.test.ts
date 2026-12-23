@@ -11,7 +11,7 @@ import { VirtualKeyboard } from './virtual-keyboard';
 /** All characters available on the virtual keyboard */
 const ALL_KEYBOARD_CHARS = [
   ...VirtualKeyboard.GREEK_LETTERS,
-  ...VirtualKeyboard.DIACRITICAL_CHARS,
+  VirtualKeyboard.FINAL_SIGMA,
 ];
 
 /** Generate a Greek character from the virtual keyboard's character set */
@@ -48,7 +48,7 @@ function createTargetInput(): HTMLInputElement {
 function clickKey(el: VirtualKeyboard, char: string): void {
   const panel = el.shadowRoot!.querySelector('.keyboard-panel') as HTMLElement;
   const key = panel.querySelector(`[data-char="${char}"]`) as HTMLButtonElement;
-  key.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  key.click();
 }
 
 // --- Property Tests ---

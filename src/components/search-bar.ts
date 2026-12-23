@@ -1,4 +1,6 @@
 import { isGreekScript, toGreek } from '@/lib/transliterator';
+import { applyMark, deleteBack, insertText } from '@/lib/greek-accents';
+import type { GreekMark, TextEdit } from '@/lib/greek-accents';
 import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
@@ -9,13 +11,14 @@ import { BOX_SIZING } from '@/styles/box-sizing';
  *
  * Events emitted:
  * - `search-submit`: User presses Enter or submits the search
- * - `autocomplete-request`: User types ≥ 2 chars (debounced 300ms)
+ * - `autocomplete-request`: User types ≥ 2 chars (debounced)
  * - `autocomplete-cancel`: Requested suggestions are no longer wanted
  * - `suggestion-select`: User selects a suggestion from the dropdown
  *
  * Properties:
  * - `suggestions` (string[]): Set by parent after receiving autocomplete results
  * - `value` (string): The text in the search box
+ * - `onScreenKeyboard` (boolean): Keep the device's own keyboard closed
  */
 export class SearchBar extends HTMLElement {
   private _shadow: ShadowRoot;
@@ -24,7 +27,8 @@ export class SearchBar extends HTMLElement {
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private _isOpen = false;
 
-  static readonly DEBOUNCE_MS = 300;
+  /** Short, because suggestions come from a database on the device. */
+  static readonly DEBOUNCE_MS = 100;
 
   constructor() {
     super();
@@ -75,18 +79,55 @@ export class SearchBar extends HTMLElement {
     const input = this.inputEl;
     if (!input) return;
 
+    this.edit(insertText(input.value, ...this.selection(input), char));
+  }
+
+  /** Put an accent on the letter before the cursor, or take it off again. */
+  applyMark(mark: GreekMark): void {
+    const input = this.inputEl;
+    if (!input) return;
+    this.edit(applyMark(input.value, this.selection(input)[1], mark));
+  }
+
+  /** Delete the selection or the letter before the cursor. */
+  deleteBack(): void {
+    const input = this.inputEl;
+    if (!input) return;
+    this.edit(deleteBack(input.value, ...this.selection(input)));
+  }
+
+  /** Search for the text as typed, as if Enter were pressed. */
+  submit(): void {
+    this._activeIndex = -1;
+    this.handleEnter();
+  }
+
+  focus(options?: FocusOptions): void {
+    this.inputEl?.focus(options);
+  }
+
+  set onScreenKeyboard(open: boolean) {
+    if (open) {
+      this.inputEl?.setAttribute('inputmode', 'none');
+    } else {
+      this.inputEl?.removeAttribute('inputmode');
+    }
+  }
+
+  private selection(input: HTMLInputElement): [number, number] {
     const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    const value = input.value;
+    return [start, input.selectionEnd ?? start];
+  }
 
-    input.value = value.slice(0, start) + char + value.slice(end);
-
-    const newPos = start + char.length;
-    input.setSelectionRange(newPos, newPos);
+  /** Show an edit from the on-screen keyboard, then react as if it were typed. */
+  private edit(edit: TextEdit | null): void {
+    const input = this.inputEl;
+    if (edit) {
+      input.value = edit.text;
+      input.setSelectionRange(edit.caret, edit.caret);
+    }
     input.focus();
-
-    // Trigger the same logic as user typing
-    this.handleInput();
+    if (edit) this.handleInput();
   }
 
   private get inputEl(): HTMLInputElement {
@@ -423,10 +464,11 @@ export class SearchBar extends HTMLElement {
       align-items: center;
     }
 
-    .suggestion-item:hover,
-    .suggestion-item.active {
-      background: var(--color-surface-hover);
-      color: var(--color-primary);
+    @media (hover: hover) and (pointer: fine) {
+      .suggestion-item:hover {
+        background: var(--color-surface-hover);
+        color: var(--color-primary);
+      }
     }
 
     .suggestion-item[aria-selected="true"] {
