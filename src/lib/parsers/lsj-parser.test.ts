@@ -4,7 +4,12 @@ import {
   parseEntry,
   parseLSJ,
   parseLSJStream,
+  TRANSLATION_START,
+  TRANSLATION_END,
 } from './lsj-parser';
+
+/** A translation, as it is marked in a definition. */
+const tr = (text: string) => TRANSLATION_START + text + TRANSLATION_END;
 
 describe('normalizeLemma', () => {
   it('strips accents from polytonic Greek', () => {
@@ -49,7 +54,7 @@ describe('parseEntry', () => {
     expect(entry!.senses).toHaveLength(1);
     expect(entry!.senses[0].label).toBe('I');
     expect(entry!.senses[0].level).toBe(1);
-    expect(entry!.senses[0].definition).toBe('word');
+    expect(entry!.senses[0].definition).toBe(tr('word'));
   });
 
   it('parses multiple senses', () => {
@@ -70,9 +75,9 @@ describe('parseEntry', () => {
 
     expect(entry).not.toBeNull();
     expect(entry!.senses).toHaveLength(3);
-    expect(entry!.senses[0].definition).toBe('word');
-    expect(entry!.senses[1].definition).toBe('speech');
-    expect(entry!.senses[2].definition).toBe('reason');
+    expect(entry!.senses[0].definition).toBe(tr('word'));
+    expect(entry!.senses[1].definition).toBe(tr('speech'));
+    expect(entry!.senses[2].definition).toBe(tr('reason'));
   });
 
   it('parses nested subsenses', () => {
@@ -96,8 +101,8 @@ describe('parseEntry', () => {
     expect(entry!.senses[0].subsenses).toHaveLength(2);
     expect(entry!.senses[0].subsenses[0].label).toBe('1');
     expect(entry!.senses[0].subsenses[0].level).toBe(2);
-    expect(entry!.senses[0].subsenses[0].definition).toBe('spoken word');
-    expect(entry!.senses[0].subsenses[1].definition).toBe('written word');
+    expect(entry!.senses[0].subsenses[0].definition).toBe(tr('spoken word'));
+    expect(entry!.senses[0].subsenses[1].definition).toBe(tr('written word'));
   });
 
   it('extracts citations from bibl elements', () => {
@@ -190,7 +195,7 @@ describe('parseEntry', () => {
     const entry = parseEntry(xml, 1);
 
     expect(entry).not.toBeNull();
-    expect(entry!.senses[0].definition).toBe('word; speech');
+    expect(entry!.senses[0].definition).toBe(`${tr('word')}; ${tr('speech')}`);
   });
 
   it('handles sense with no tr elements (text content fallback)', () => {
@@ -256,17 +261,47 @@ describe('entries that would otherwise show nothing', () => {
 
   it('shows an entry whose only sense is a quotation', () => {
     const entry = parse('<orth>ἀποδεκᾰτίζω</orth>,<abbr>=</abbr>sq.,<sense n="A" level="1"> <cit> <quote>δεκάτην</quote> <bibl> <author>LXX</author> <title>To.</title> <biblScope>1.7</biblScope> </bibl> </cit>.</sense>');
-    expect(entry.senses).toHaveLength(1);
-    expect(entry.senses[0].definition).toBe('= sq., δεκάτην ‹LXX To. 1.7›.');
+    expect(entry.senses.map(s => [s.label, s.definition])).toEqual([['', '= sq.'], ['A', 'δεκάτην ‹LXX To. 1.7›.']]);
   });
 
-  it('leaves entries that already show something alone', () => {
-    const entry = parse('<orth>λόγος</orth>, verbal noun<sense n="A" level="1"><tr>word</tr></sense>');
-    expect(entry.senses.map(s => [s.level, s.label, s.definition])).toEqual([[1, 'A', 'word']]);
+  it('shows the text before the first numbered sense', () => {
+    const entry = parse('<orth>Μαιμάκτης</orth>,<itype>ου</itype>,<gen>ὁ</gen>, (<etym>μαιμάσσω</etym>) epith. of Zeus at Athens,<sense n="A" level="1"> <tr>boisterous, stormy</tr>,<bibl> <author>Harp.</author> </bibl>.</sense>');
+    expect(entry.grammar).toBe('ου, ὁ');
+    expect(entry.senses.map(s => [s.level, s.label])).toEqual([[0, ''], [1, 'A']]);
+    expect(entry.senses[0].definition).toBe('(μαιμάσσω) epith. of Zeus at Athens');
+  });
+
+  it('keeps the letter that tells same-spelled words apart with the grammar', () => {
+    const entry = parse('<orth>λαιμός</orth> (B),<itype>ή</itype>,<itype>όν</itype>,<sense n="A" level="1">=<ref>λαμυρός</ref></sense>');
+    expect(entry.grammar).toBe('(B), ή, όν');
+    expect(entry.senses.map(s => s.label)).toEqual(['A']);
   });
 
   it('adds nothing when the source has no text', () => {
     expect(parse('<orth>λόγος</orth>, .').senses).toEqual([]);
+  });
+});
+
+describe('the text of a sense', () => {
+  const read = (sense: string) => parseEntry(`<entryFree><orth>λάζομαι</orth>,<sense n="A" level="1">${sense}</sense></entryFree>`, 1)!.senses[0].definition;
+
+  it('keeps each translation beside the Greek it translates', () => {
+    expect(read("<foreign>πάλιν δ' ὅ γε λάζετο μῦθον</foreign>he<tr>took</tr>back, i.e.<tr>retracted</tr>his speech,<bibl> <biblScope>4.357</biblScope> </bibl>,<bibl> <author>Od.</author> <biblScope>13.254</biblScope> </bibl>"))
+      .toBe(`πάλιν δ' ὅ γε λάζετο μῦθον he ${tr('took')} back, i.e. ${tr('retracted')} his speech, ‹4.357›, ‹Od. 13.254›`);
+  });
+
+  it('keeps quotations, with or without a translation', () => {
+    const cit = '<cit> <quote>ὑπερτερίης λόγος</quote> <bibl> <author>Thgn.</author> <biblScope>418</biblScope> </bibl> </cit>';
+    expect(read(`generally,${cit}`)).toBe('generally, ὑπερτερίης λόγος ‹Thgn. 418›');
+    expect(read(`<tr>relation</tr>,${cit}.`)).toBe(`${tr('relation')}, ὑπερτερίης λόγος ‹Thgn. 418›.`);
+  });
+
+  it('keeps words that introduce a reference', () => {
+    expect(read('<lbl>=</lbl> <ref>λακτίζω</ref>, cf.<bibl> <title>Sch.</title> </bibl> <abbr>s.v.</abbr>')).toBe('= λακτίζω, cf. ‹Sch.› s.v.');
+  });
+
+  it('leaves out subsenses, which have their own text', () => {
+    expect(read('<tr>word</tr>, generally<sense n="1" level="2"><tr>speech</tr></sense>')).toBe(`${tr('word')}, generally`);
   });
 });
 
@@ -393,10 +428,10 @@ describe('parseLSJStream', () => {
 
     expect(entries).toHaveLength(1);
     const sense = entries[0].senses[0];
-    expect(sense.definition).toBe('word');
+    expect(sense.definition).toBe(tr('word'));
     expect(sense.subsenses).toHaveLength(1);
-    expect(sense.subsenses[0].definition).toBe('spoken word');
+    expect(sense.subsenses[0].definition).toBe(tr('spoken word'));
     expect(sense.subsenses[0].subsenses).toHaveLength(1);
-    expect(sense.subsenses[0].subsenses[0].definition).toBe('utterance');
+    expect(sense.subsenses[0].subsenses[0].definition).toBe(tr('utterance'));
   });
 });

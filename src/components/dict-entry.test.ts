@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { DictionaryEntry } from '@/types/index';
+import type { Citation, DictionaryEntry, Sense } from '@/types/index';
+import { TRANSLATION_START, TRANSLATION_END } from '@/lib/parsers/lsj-parser';
 import './dict-entry';
 import { DictEntry } from './dict-entry';
 
@@ -467,5 +468,74 @@ describe('DictEntry data credit', () => {
     el.addEventListener('show-credits', onShow);
     credit.click();
     expect(onShow).toHaveBeenCalledOnce();
+  });
+});
+
+describe('DictEntry definition text', () => {
+  const show = (definition: string, citations: Citation[] = []) => {
+    const el = getComponent();
+    el.entry = createEntry({ senses: [{ level: 1, label: 'A', definition, subsenses: [], citations }] });
+    return el.shadowRoot!.querySelector('.sense')!;
+  };
+  const tr = (text: string) => TRANSLATION_START + text + TRANSLATION_END;
+
+  it('should set translations apart from the Greek and from references', () => {
+    const sense = show(`πάλιν λάζετο μῦθον he ${tr('took')} back, ‹Od. 13.254›`);
+    expect(sense.querySelector('.sense-definition')!.textContent).toBe('πάλιν λάζετο μῦθον he took back, Od. 13.254');
+    expect(sense.querySelector('.translation')!.textContent).toBe('took');
+    expect(sense.querySelector('.greek-text')!.textContent).toBe('πάλιν λάζετο μῦθον');
+    expect(sense.querySelector('.inline-cit')!.textContent).toBe('Od. 13.254');
+  });
+
+  it('should set a single Greek letter as Greek', () => {
+    expect(show('prefixed (ἁ) to nouns').querySelector('.greek-text')!.textContent).toBe('ἁ');
+  });
+
+  it('should not list a reference again when the text already gives it', () => {
+    const citation = (reference: string) => ({ author: 'Hdt.', work: '', reference });
+    const sense = show('account, ‹Hdt. 3.142›', [citation('Hdt.\n 3.142'), citation('Hdt. 7.9')]);
+    expect([...sense.querySelectorAll('.citation')].map(c => c.textContent!.trim())).toEqual(['Hdt. 7.9']);
+  });
+});
+
+describe('DictEntry list of main senses', () => {
+  const sense = (level: number, label: string, definition: string): Sense => ({ level, label, definition, subsenses: [], citations: [] });
+  const open = (senses: Sense[]) => {
+    const el = getComponent();
+    el.entry = createEntry({ senses });
+    return el.shadowRoot!;
+  };
+  const names = (root: ShadowRoot) => [...root.querySelectorAll('.sense-jump')].map(b => b.textContent!.replace(/\s+/g, ' ').trim());
+
+  it('should name each main sense by its first translation', () => {
+    const root = open([
+      sense(0, '', 'verbal noun of λέγω'),
+      sense(1, 'A', `λάσδεο ‹Theoc. 8.84›:—${TRANSLATION_START}seize, grasp${TRANSLATION_END}`),
+      sense(3, '2', 'receive'),
+      sense(2, 'II', 'generally, relation'),
+    ]);
+    expect(names(root)).toEqual(['A seize', 'II generally']);
+  });
+
+  it('should be left out when there is nothing to choose between', () => {
+    expect(open([sense(1, 'A', 'word')]).querySelector('.sense-index')).toBeNull();
+    expect(open([sense(0, '', 'glossed'), sense(1, 'A', 'word')]).querySelector('.sense-index')).toBeNull();
+  });
+
+  it('should jump to a sense, focus it and mark it', () => {
+    const root = open([sense(1, 'I', 'word'), sense(2, '1', 'saying'), sense(1, 'II', 'reason')]);
+    const jump = root.querySelectorAll<HTMLElement>('.sense-jump')[1];
+    const scroll = vi.fn();
+    const target = root.querySelectorAll<HTMLElement>('.senses > .sense')[2];
+    target.scrollIntoView = scroll;
+    jump.click();
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(root.activeElement).toBe(target);
+    expect([...root.querySelectorAll('.sense-jump')].map(b => b.getAttribute('aria-current'))).toEqual([null, 'true']);
+  });
+
+  it('should indent a sense by its level below the top one', () => {
+    const root = open([sense(0, '', 'noun'), sense(1, 'I', 'word'), sense(3, 'a', 'saying')]);
+    expect([...root.querySelectorAll('.senses > .sense')].map(s => s.getAttribute('style'))).toEqual([null, null, '--indent: 2']);
   });
 });

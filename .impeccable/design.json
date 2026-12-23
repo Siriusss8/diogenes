@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T16:48:58+00:00",
+  "title": "Design System: Diogenes",
+  "extensions": {
+    "colorMeta": {
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#14100e",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-raised": {
+        "role": "neutral",
+        "displayName": "Night Raised",
+        "canonical": "#251d18",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-hover": {
+        "role": "neutral",
+        "displayName": "Night Hover",
+        "canonical": "#231b17",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-text": {
+        "role": "neutral",
+        "displayName": "Night Text",
+        "canonical": "#f4ece5",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-greek": {
+        "role": "neutral",
+        "displayName": "Night Greek",
+        "canonical": "#d3c8bf",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#ab9d93",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Night Hairline",
+        "canonical": "#352b26",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "night-control-edge": {
+        "role": "neutral",
+        "displayName": "Night Control Edge",
+        "canonical": "#7d6e64",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "fired-clay": {
+        "role": "primary",
+        "displayName": "Fired Clay",
+        "canonical": "#e88a54",
+        "tonalRamp": [
+          "oklch(15% 0.045 50)",
+          "oklch(27% 0.078 50)",
+          "oklch(39% 0.111 50)",
+          "oklch(51% 0.13 50)",
+          "oklch(63% 0.13 50)",
+          "oklch(74% 0.111 50)",
+          "oklch(85% 0.065 50)",
+          "oklch(95% 0.026 50)"
+        ]
+      },
+      "fired-clay-hover": {
+        "role": "primary",
+        "displayName": "Fired Clay Hover",
+        "canonical": "#f3a578",
+        "tonalRamp": [
+          "oklch(15% 0.045 50)",
+          "oklch(27% 0.078 50)",
+          "oklch(39% 0.111 50)",
+          "oklch(51% 0.13 50)",
+          "oklch(63% 0.13 50)",
+          "oklch(74% 0.111 50)",
+          "oklch(85% 0.065 50)",
+          "oklch(95% 0.026 50)"
+        ]
+      },
+      "day-ground": {
+        "role": "neutral",
+        "displayName": "Day Ground",
+        "canonical": "#fdfdfc",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-raised": {
+        "role": "neutral",
+        "displayName": "Day Raised",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-hover": {
+        "role": "neutral",
+        "displayName": "Day Hover",
+        "canonical": "#f3f0ed",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-text": {
+        "role": "neutral",
+        "displayName": "Day Text",
+        "canonical": "#1b1613",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-greek": {
+        "role": "neutral",
+        "displayName": "Day Greek",
+        "canonical": "#473d37",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-muted": {
+        "role": "neutral",
+        "displayName": "Day Muted",
+        "canonical": "#695e57",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-hairline": {
+        "role": "neutral",
+        "displayName": "Day Hairline",
+        "canonical": "#ddd8d4",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "day-control-edge": {
+        "role": "neutral",
+        "displayName": "Day Control Edge",
+        "canonical": "#8f857e",
+        "tonalRamp": [
+          "oklch(15% 0.005 55)",
+          "oklch(27% 0.009 55)",
+          "oklch(39% 0.013 55)",
+          "oklch(51% 0.015 55)",
+          "oklch(63% 0.015 55)",
+          "oklch(74% 0.013 55)",
+          "oklch(85% 0.007 55)",
+          "oklch(95% 0.003 55)"
+        ]
+      },
+      "burnt-clay": {
+        "role": "primary",
+        "displayName": "Burnt Clay",
+        "canonical": "#a94a18",
+        "tonalRamp": [
+          "oklch(15% 0.045 50)",
+          "oklch(27% 0.078 50)",
+          "oklch(39% 0.111 50)",
+          "oklch(51% 0.13 50)",
+          "oklch(63% 0.13 50)",
+          "oklch(74% 0.111 50)",
+          "oklch(85% 0.065 50)",
+          "oklch(95% 0.026 50)"
+        ]
+      },
+      "burnt-clay-hover": {
+        "role": "primary",
+        "displayName": "Burnt Clay Hover",
+        "canonical": "#86370e",
+        "tonalRamp": [
+          "oklch(15% 0.045 50)",
+          "oklch(27% 0.078 50)",
+          "oklch(39% 0.111 50)",
+          "oklch(51% 0.13 50)",
+          "oklch(63% 0.13 50)",
+          "oklch(74% 0.111 50)",
+          "oklch(85% 0.065 50)",
+          "oklch(95% 0.026 50)"
+        ]
+      },
+      "plate-clay": {
+        "role": "primary",
+        "displayName": "Plate Clay",
+        "canonical": "#f0935c",
+        "tonalRamp": [
+          "oklch(15% 0.045 50)",
+          "oklch(27% 0.078 50)",
+          "oklch(39% 0.111 50)",
+          "oklch(51% 0.13 50)",
+          "oklch(63% 0.13 50)",
+          "oklch(74% 0.111 50)",
+          "oklch(85% 0.065 50)",
+          "oklch(95% 0.026 50)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The headword."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The name in the header."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Entry text."
+      },
+      "body-phone": {
+        "displayName": "Body, narrow",
+        "purpose": "Entry text in narrow panels."
+      },
+      "translation": {
+        "displayName": "Translation",
+        "purpose": "Translated words inside a sense."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "List headings, sense names and references."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 10px 28px rgba(0, 0, 0, 0.45)",
+        "purpose": "Suggestions, History, Saved and credits."
+      },
+      {
+        "name": "tooltip",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.3)",
+        "purpose": "Abbreviation notes."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Presses and popovers."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "The Greek keyboard."
+      },
+      {
+        "name": "transition-fast",
+        "value": "150ms ease",
+        "purpose": "Colour changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "side-by-side",
+        "value": "768px"
+      },
+      {
+        "name": "labelled-header",
+        "value": "1100px"
+      },
+      {
+        "name": "entry-roomy (container)",
+        "value": "600px"
+      },
+      {
+        "name": "entry-with-list (container)",
+        "value": "860px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Starts setup, and searches from the keyboard.",
+      "html": "<button class=\"ds-primary\">Set up the dictionary</button>",
+      "css": ".ds-primary{height:50px;padding:0 28px;font:600 19px \"Source Sans 3\",sans-serif;color:#14100e;background:#e88a54;border:0;border-radius:3px;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.ds-primary:hover{background:#f3a578}.ds-primary:active{transform:scale(.97)}.ds-primary:focus-visible{outline:2px solid #e88a54;outline-offset:2px}"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Saves a word.",
+      "html": "<button class=\"ds-outline\">Save</button>",
+      "css": ".ds-outline{height:44px;min-width:104px;font:17px \"Source Sans 3\",sans-serif;color:#f4ece5;background:none;border:1px solid #7d6e64;border-radius:3px}.ds-outline:hover{border-color:#e88a54}.ds-outline:active{transform:scale(.97)}.ds-outline:focus-visible{outline:2px solid #e88a54;outline-offset:2px}"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Greek or Latin letters.",
+      "html": "<input class=\"ds-search\" value=\"λόγος\" aria-label=\"Search\">",
+      "css": ".ds-search{height:50px;padding:0 16px;font:21px \"GFS Didot\",serif;color:#f4ece5;background:#14100e;border:1.5px solid #7d6e64;border-radius:3px;outline:0}.ds-search:focus{border-color:#e88a54;box-shadow:0 0 0 1.5px #e88a54}"
+    },
+    {
+      "name": "Open result",
+      "kind": "custom",
+      "refersTo": "result-open",
+      "description": "The open word, figure and ground swapped.",
+      "html": "<div class=\"ds-open\"><b>λόγος</b><span>word, speech, account</span></div>",
+      "css": ".ds-open{display:grid;gap:2px;padding:12px 20px;font:17px \"Source Sans 3\",sans-serif;color:#2a1509;background:#e88a54}.ds-open b{font:400 24px \"GFS Didot\",serif;color:#14100e}"
+    },
+    {
+      "name": "Sense link",
+      "kind": "nav",
+      "refersTo": "fired-clay",
+      "description": "Jumps to a main sense.",
+      "html": "<button class=\"ds-sense\" aria-current=\"true\"><i>I</i> <span>computation</span></button>",
+      "css": ".ds-sense{min-height:44px;font:15px \"Source Sans 3\",sans-serif;color:#f4ece5;background:none;border:0}.ds-sense i{font:600 15px \"Source Sans 3\",sans-serif;color:#e88a54}.ds-sense span{text-decoration:underline 2px #e88a54;text-underline-offset:.35em}.ds-sense:focus-visible{outline:2px solid #e88a54;outline-offset:2px}"
+    },
+    {
+      "name": "Greek key",
+      "kind": "button",
+      "refersTo": "key",
+      "description": "One letter of the on-screen keyboard.",
+      "html": "<button class=\"ds-key\">λ</button>",
+      "css": ".ds-key{width:44px;height:44px;font:22px \"GFS Didot\",serif;color:#f4ece5;background:#14100e;border:1px solid #7d6e64;border-radius:2px}.ds-key:hover{background:#231b17;border-color:#e88a54}.ds-key:active{transform:scale(.95);background:#2b221d}.ds-key:focus-visible{outline:2px solid #e88a54;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Two Sides of One Vase",
+    "overview": "Athenian painters sometimes made one scene twice on the same vase: clay figures on black, then black figures on a light ground. The dark and light themes are those two sides. Dark is the default. What is clay on one side may be black on the other, and the open word swaps figure and ground.\n\nThe vase stays restrained. There are no key borders, pottery pictures or orange floods. The headword is the picture, and everything else is quiet enough to read for an hour.",
+    "keyCharacteristics": [
+      "One accent, fired clay, which always means something.",
+      "A large Greek headword over plain, flat reading text.",
+      "Hairlines and space instead of cards.",
+      "Three text strengths inside an entry.",
+      "Almost square corners."
+    ],
+    "rules": [
+      {
+        "name": "The Clay Means Something Rule",
+        "body": "Clay marks the word, the number, the link, the action or the focus. It never fills space for decoration; the header's double line is the one ornament.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figure and Ground Rule",
+        "body": "The open word is a solid plate with its colours swapped: black on clay in dark, clay on black in light.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Rule",
+        "body": "Text keeps at least 4.5:1 and control edges 3:1 on every surface. `src/styles/visual.test.ts` checks it. Never fade text with opacity.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Strengths Rule",
+        "body": "Inside a sense, translations are strongest (600, text colour), then the Greek and the connecting English (400, Greek colour), then references (400, muted). A student can scan the bold words; a scholar can still read every quotation comfortably.",
+        "section": "typography"
+      },
+      {
+        "name": "The Upright Rule",
+        "body": "No italics, and no synthetic bold on Greek: GFS Didot has one weight.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep clay for the headword, the open word, numbers, links, actions and focus.",
+      "Do set every Greek word in GFS Didot and mark it `lang=\"grc\"`.",
+      "Do change both themes together, and the system fallback in `theme.css` with them.",
+      "Do use the control edge (#7d6e64 / #8f857e) for anything that can be typed in or pressed as a box."
+    ],
+    "donts": [
+      "Don't add key borders, pottery pictures or large orange areas.",
+      "Don't put reading text in cards, or stripes down the side of a box.",
+      "Don't make Greek examples muted: they are what the entry rests on.",
+      "Don't use uppercase labels, italics or gold."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "17c9f76091ce0d63aa5329913949555076981ab90ce7bb19ba60b712627816bc"
+  }
+}

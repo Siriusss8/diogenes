@@ -108,7 +108,7 @@ export class BookmarksPanel extends HTMLElement {
   private renderContent(): string {
     if (!this._storageAvailable) {
       return `
-        <div class="unavailable-message" role="alert">
+        <div class="unavailable-message" role="alert">${icon('warning')}
           <p>Saved entries are unavailable. Local storage is not accessible in your browser.</p>
         </div>
       `;
@@ -208,8 +208,8 @@ export class BookmarksPanel extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      color: var(--color-text, #212529);
+      font-family: var(--font-ui);
+      color: var(--color-text);
     }
 
     .bookmarks-panel {
@@ -217,25 +217,34 @@ export class BookmarksPanel extends HTMLElement {
     }
 
     .panel-heading {
-      font-size: var(--text-lg, 1.125rem);
+      font-size: var(--text-lg, 1.1875rem);
       font-weight: 600;
       margin: 0 0 var(--space-3, 0.75rem) 0;
-      color: var(--color-text, #212529);
+      color: var(--color-text);
     }
 
     .empty-message {
-      color: var(--color-text-muted, #6c757d);
-      font-size: var(--text-sm, 0.875rem);
-      margin: var(--space-4, 1rem) 0;
+      color: var(--color-text-muted);
+      font-size: var(--text-base, 1.0625rem);
+      margin: var(--space-2, 0.5rem) 0;
     }
 
     .unavailable-message {
-      color: var(--color-warning, #e67700);
-      font-size: var(--text-sm, 0.875rem);
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2, 0.5rem);
       padding: var(--space-3, 0.75rem);
-      background: var(--color-bg-secondary, #f8f9fa);
-      border-radius: var(--radius-md, 0.5rem);
-      border-left: 3px solid var(--color-warning, #e67700);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text);
+      border: 1px solid var(--color-warning);
+      border-radius: var(--radius-md, 0.1875rem);
+    }
+
+    .unavailable-message .icon {
+      flex-shrink: 0;
+      align-self: center;
+      font-size: 1.25rem;
+      color: var(--color-warning);
     }
 
     .unavailable-message p {
@@ -261,44 +270,45 @@ export class BookmarksPanel extends HTMLElement {
       flex: 1;
       min-height: var(--tap-target-min, 44px);
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      margin-left: calc(-1 * var(--space-3, 0.75rem));
       background: none;
       border: none;
-      border-radius: var(--radius-md, 0.5rem);
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
       text-align: left;
       font-family: inherit;
-      font-size: var(--text-base, 1rem);
-      color: var(--color-text, #212529);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text);
       transition: background var(--transition-fast, 150ms ease);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .bookmark-button:hover {
-        background: var(--color-surface-hover, #f1f3f5);
+        background: var(--color-surface-hover);
       }
 
       .undo-button:hover {
-        background: var(--color-surface-hover, #f1f3f5);
+        background: var(--color-surface-hover);
       }
 
       .remove-button:hover {
-        background: var(--color-bg-tertiary, #e9ecef);
-        color: var(--color-error, #c92a2a);
+        background: var(--color-bg-tertiary);
+        color: var(--color-error);
       }
     }
 
     .bookmark-button:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: -2px;
     }
 
     .bookmark-button:active {
-      background: var(--color-bg-tertiary, #e9ecef);
+      background: var(--color-bg-tertiary);
     }
 
     .bookmark-lemma {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-base, 1rem);
+      font-family: var(--font-greek);
+      font-size: var(--text-lg, 1.1875rem);
     }
 
     .remove-button {
@@ -310,14 +320,14 @@ export class BookmarksPanel extends HTMLElement {
       padding: var(--space-2, 0.5rem);
       background: none;
       border: none;
-      border-radius: var(--radius-md, 0.5rem);
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
-      color: var(--color-text-muted, #6c757d);
+      color: var(--color-text-muted);
       transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
     }
 
     .remove-button:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: -2px;
     }
 
@@ -326,7 +336,7 @@ export class BookmarksPanel extends HTMLElement {
     }
 
     .remove-button .icon {
-      font-size: var(--text-base, 1rem);
+      font-size: var(--text-base, 1.0625rem);
     }
 
     .undo {
@@ -336,14 +346,14 @@ export class BookmarksPanel extends HTMLElement {
       gap: var(--space-2, 0.5rem);
       margin-bottom: var(--space-2, 0.5rem);
       padding-left: var(--space-3, 0.75rem);
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-text-secondary, #495057);
-      background: var(--color-bg-secondary, #f8f9fa);
-      border-radius: var(--radius-md, 0.5rem);
+      font-size: var(--text-sm, 0.9375rem);
+      color: var(--color-text-secondary);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md, 0.1875rem);
     }
 
     .undo-lemma {
-      font-family: var(--font-greek, 'Noto Serif', serif);
+      font-family: var(--font-greek);
     }
 
     .undo-button {
@@ -352,10 +362,10 @@ export class BookmarksPanel extends HTMLElement {
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       font: inherit;
       font-weight: 600;
-      color: var(--color-primary, #4c6ef5);
+      color: var(--color-primary);
       background: none;
       border: none;
-      border-radius: var(--radius-md, 0.5rem);
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
       transition: background var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
     }
@@ -365,7 +375,7 @@ export class BookmarksPanel extends HTMLElement {
     }
 
     .undo-button:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: -2px;
     }
   `;

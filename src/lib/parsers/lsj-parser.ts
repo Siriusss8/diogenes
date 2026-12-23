@@ -69,18 +69,12 @@ function extractEntry(entryFree: Element, id: number): DictionaryEntry | null {
   // Determine source
   const source = 'lsj';
 
-  // Extract grammatical info that appears between <orth> and the first <sense>
-  let grammar = extractGrammar(entryFree);
-
-  // Many short entries keep their text outside any <sense>, or have only a
-  // quotation. Show the whole text rather than nothing.
-  if (!senses.some(hasContent)) {
-    const plain = extractPlainEntry(entryFree);
-    senses.length = 0;
-    if (plain.text) {
-      grammar = plain.grammar;
-      senses.push({ level: UNNUMBERED, label: '', definition: plain.text, subsenses: [], citations: [] });
-    }
+  // Principal parts, origins and the whole of many short entries stand outside
+  // any <sense>. They open the entry, so they come first here too.
+  if (!senses.some(hasContent)) senses.length = 0;
+  const opening = extractOpening(entryFree);
+  if (opening.text) {
+    senses.unshift({ level: UNNUMBERED, label: '', definition: opening.text, subsenses: [], citations: [] });
   }
 
   return {
@@ -88,7 +82,7 @@ function extractEntry(entryFree: Element, id: number): DictionaryEntry | null {
     lemma,
     lemmaNormalized,
     shortDef: null, // shortDef is populated separately from shortdefs data
-    grammar,
+    grammar: opening.grammar,
     senses,
     citations,
     crossRefs,
@@ -96,7 +90,7 @@ function extractEntry(entryFree: Element, id: number): DictionaryEntry | null {
   };
 }
 
-/** Level of a sense that holds the text of an entry without numbered senses. */
+/** Level of a sense that holds the text outside the numbered senses. */
 const UNNUMBERED = 0;
 
 function hasContent(sense: Sense): boolean {
@@ -104,62 +98,58 @@ function hasContent(sense: Sense): boolean {
 }
 
 /**
- * Read an entry as running text, in document order. The gender and endings that
- * open it become its grammar, as they do for other entries.
+ * Read the text outside the numbered senses. The gender and endings that open it
+ * become the entry's grammar.
  */
-function extractPlainEntry(entryFree: Element): { grammar: string | null; text: string } {
+function extractOpening(entryFree: Element): { grammar: string | null; text: string } {
   const nodes = Array.from(entryFree.childNodes);
   const rest = nodes.slice(nodes.indexOf(entryFree.querySelector(':scope > orth')!) + 1);
 
   const grammar: string[] = [];
   while (rest.length > 0) {
     const text = rest[0].textContent?.trim() ?? '';
-    if (/^(gen|itype)$/.test(rest[0].nodeName)) grammar.push(text);
+    // (A), (B)… tell apart words that are spelled the same
+    const homograph = /^,?\s*(\([A-F]\))[\s,]*$/.exec(text)?.[1];
+    if (homograph) grammar.push(homograph);
+    else if (/^(gen|itype)$/.test(rest[0].nodeName)) grammar.push(text);
     else if (!/^[\s,]*$/.test(text)) break;
     rest.shift();
   }
 
+  return { grammar: grammar.join(', ') || null, text: readText(rest) };
+}
+
+/** Surround the words the source marks as a translation. Never seen in the source. */
+export const TRANSLATION_START = '\uE000';
+export const TRANSLATION_END = '\uE001';
+
+/**
+ * Read nodes as running text, in document order, leaving out nested senses.
+ * References become \u2039\u2026\u203A, and translations are marked, so that they can be told
+ * from the words around them.
+ */
+function readText(nodes: Node[]): string {
   const parts: string[] = [];
   const collect = (node: Node) => {
+    if (node.nodeName === 'sense') return;
     const text = node.textContent?.replace(/\s+/g, ' ').trim();
     if (!text) return;
     if (node.nodeName === 'bibl') parts.push(`\u2039${text}\u203A`);
+    else if (node.nodeName === 'tr') parts.push(TRANSLATION_START + text + TRANSLATION_END);
     else if (node.nodeType === 3 /* TEXT_NODE */) parts.push(text);
     else node.childNodes.forEach(collect);
   };
-  rest.forEach(collect);
+  nodes.forEach(collect);
 
   // The source often has no space between an element and the text around it
   const text = parts.reduce((joined, part) => {
-    const attached = /^[,.;:·!?)\]]|^-(?!\p{L})/u.test(part) || /[([]$/.test(joined);
+    if (joined.endsWith(TRANSLATION_END) && part.startsWith(TRANSLATION_START)) return `${joined}; ${part}`;
+    const attached = /^[,.;:\u00B7!?)\]]|^-(?!\p{L})|^['\u2019]s\b/u.test(part) || /[([\u2014]$/.test(joined);
     return joined + (attached ? '' : ' ') + part;
   }, '');
 
-  return {
-    grammar: grammar.join(', ') || null,
-    text: text.replace(/^[\s,;:.]+/, '').replace(/[\s,;:]+$/, ''),
-  };
-}
-
-/**
- * Extract grammatical info (gender, inflection type, etc.) from elements
- * that appear between <orth> and the first <sense>.
- */
-function extractGrammar(entryFree: Element): string | null {
-  const grammarTags = new Set(['gen', 'itype', 'gramGrp', 'gram', 'pos', 'number']);
-  const parts: string[] = [];
-  for (const node of Array.from(entryFree.childNodes)) {
-    if (node.nodeType === 1 /* ELEMENT_NODE */) {
-      const el = node as Element;
-      if (el.tagName === 'sense') break; // stop at first sense
-      if (grammarTags.has(el.tagName)) {
-        const text = el.textContent?.trim();
-        if (text) parts.push(text);
-      }
-    }
-  }
-  if (parts.length === 0) return null;
-  return parts.join(', ');
+  const trimmed = text.replace(/^[\s,;:.]+/, '').replace(/[\s,;:]+$/, '');
+  return /[\p{L}\p{N}=]/u.test(trimmed) ? trimmed : '';
 }
 
 /**
@@ -182,8 +172,7 @@ function parseSenseElement(el: Element): Sense {
   const label = el.getAttribute('n') ?? '';
   const level = parseInt(el.getAttribute('level') ?? '1', 10);
 
-  // Extract definition text from <tr> elements and direct text content
-  const definition = extractDefinition(el);
+  const definition = readText(Array.from(el.childNodes));
 
   // Extract citations within this sense
   const citations = extractCitations(el);
@@ -198,126 +187,6 @@ function parseSenseElement(el: Element): Sense {
     subsenses,
     citations,
   };
-}
-
-/**
- * Extract definition text from a sense element.
- * Looks for <tr> (translation) elements and collects their text.
- */
-function extractDefinition(senseEl: Element): string {
-  const trElements = Array.from(senseEl.children).filter(
-    (el) => el.tagName === 'tr',
-  );
-
-  if (trElements.length > 0) {
-    // Collect definition text: <tr>, <foreign>, <xr>, <title> elements
-    // plus text nodes that appear before the first <bibl>/<cit>.
-    // Filter out known citation markers (ap., cf., tit., etc.)
-    const citMarkers = /^(ap\.?|cf\.?|v\.?|s\.?v\.?|l\.?c\.?|tit\.?|al\.?|M|codd\.?)$/i;
-    const parts: string[] = [];
-    const trParts: string[] = [];
-    for (const node of Array.from(senseEl.childNodes)) {
-      if (node.nodeType === 1 /* ELEMENT_NODE */) {
-        const el = node as Element;
-        if (el.tagName === 'sense') {
-          break; // Stop at subsenses
-        }
-        if (el.tagName === 'cit') {
-          // Include inline citations with markup for styling
-          const quote = el.querySelector('quote');
-          const foreignInCit = el.querySelector('foreign');
-          const bibl = el.querySelector('bibl');
-          const greekText = quote?.textContent?.trim() || foreignInCit?.textContent?.trim() || '';
-          const author = bibl?.querySelector('author')?.textContent?.trim() ?? '';
-          const title = bibl?.querySelector('title')?.textContent?.trim() ?? '';
-          const scope = bibl?.querySelector('biblScope')?.textContent?.trim() ?? '';
-          const citParts: string[] = [];
-          if (greekText) citParts.push('\u00AB' + greekText + '\u00BB');
-          if (author) citParts.push(author);
-          if (title) citParts.push(title);
-          if (scope) citParts.push(scope);
-          if (citParts.length > 0) {
-            parts.push('\u2039' + citParts.join(' ') + '\u203A');
-          }
-          continue;
-        }
-        if (el.tagName === 'bibl') {
-          // Standalone bibl: include as reference
-          const author = el.querySelector('author')?.textContent?.trim() ?? '';
-          const title = el.querySelector('title')?.textContent?.trim() ?? '';
-          const scope = el.querySelector('biblScope')?.textContent?.trim() ?? '';
-          const citParts = [author, title, scope].filter(Boolean).join(' ');
-          if (citParts) parts.push('\u2039' + citParts + '\u203A');
-          continue;
-        }
-        if (el.tagName === 'tr') {
-          const text = el.textContent?.trim();
-          if (text) trParts.push(text);
-        } else if (el.tagName === 'foreign' || el.tagName === 'xr' || el.tagName === 'title' || el.tagName === 'gramGrp' || el.tagName === 'gram' || el.tagName === 'pos' || el.tagName === 'tns' || el.tagName === 'mood' || el.tagName === 'orth' || el.tagName === 'itype' || el.tagName === 'gen' || el.tagName === 'etym' || el.tagName === 'placeName' || el.tagName === 'abbr' || el.tagName === 'pron' || el.tagName === 'per' || el.tagName === 'number' || el.tagName === 'lbl' || el.tagName === 'ref') {
-          const text = el.textContent?.trim();
-          if (text) parts.push(text);
-        }
-      } else if (node.nodeType === 3 /* TEXT_NODE */) {
-        const text = node.textContent?.trim();
-        if (text && !citMarkers.test(text.replace(/[,;.]/g, ''))) {
-          parts.push(text);
-        }
-      }
-    }
-    const trText = trParts.join('; ');
-    if (trText && parts.length > 0) {
-      let result = (trText + ' ' + parts.join(' ')).replace(/\s+/g, ' ').trim();
-      result = result.replace(/^[,;.:\s]+/, '').replace(/[,;.:\s]+$/, '');
-      return result;
-    }
-    if (trText) return trText;
-    if (parts.length > 0) {
-      let result = parts.join(' ').replace(/\s+/g, ' ').trim();
-      result = result.replace(/^[,;.:\s]+/, '').replace(/[,;.:\s]+$/, '');
-      return result;
-    }
-    return trElements.map((tr) => tr.textContent?.trim() ?? '').join('; ');
-  }
-
-  // Fallback: collect text from definition-bearing elements only.
-  // Stop at the first <bibl> or <cit> (citation apparatus).
-  // Include: <title>, <foreign>, <xr>, <ref>, <itype>, <lbl>, and connecting text nodes
-  // that appear BEFORE the first citation.
-  const defTags = new Set(['title', 'foreign', 'xr', 'ref', 'itype', 'lbl', 'tr', 'gramGrp', 'gram', 'pos', 'tns', 'mood', 'orth', 'gen', 'etym', 'placeName', 'abbr', 'pron', 'per', 'number']);
-  const textParts: string[] = [];
-
-  for (const node of Array.from(senseEl.childNodes)) {
-    if (node.nodeType === 1 /* ELEMENT_NODE */) {
-      const el = node as Element;
-      if (el.tagName === 'sense') break; // Stop at subsenses
-      if (el.tagName === 'bibl' || el.tagName === 'cit') continue; // Skip citations
-      if (defTags.has(el.tagName)) {
-        const text = el.textContent?.trim();
-        if (text) textParts.push(text);
-      }
-    } else if (node.nodeType === 3 /* TEXT_NODE */) {
-      const text = node.textContent?.trim();
-      // Only include connecting words/punctuation, not citation markers
-      if (text && !/^(ap\.?|cf\.?|v\.?|s\.?v\.?|l\.?c\.?|tit\.?|al\.?)$/i.test(text)) {
-        textParts.push(text);
-      }
-    }
-  }
-
-  let result = textParts.join(' ').replace(/\s+/g, ' ').trim();
-  // Clean up LSJ notation: normalize punctuation spacing
-  result = result
-    .replace(/\s*,\s*/g, ', ')       // normalize comma spacing
-    .replace(/\s*=\s*/g, ' = ')      // normalize equals spacing
-    .replace(/^[,;.:\s]+/, '')        // strip leading punctuation
-    .replace(/[,;.:\s]+$/, '')        // strip trailing punctuation
-    .replace(/^\s*,\s*=\s*/, '= ')  // ",= X" → "= X"
-    .trim();
-  // Skip definitions that are just punctuation/whitespace
-  if (!result || /^[,;.=:\s]*$/.test(result)) {
-    return '';
-  }
-  return result;
 }
 
 /**
@@ -394,17 +263,13 @@ export function parseLSJ(xml: string): DictionaryEntry[] {
 export type EntryCallback = (entry: DictionaryEntry) => void;
 
 /**
- * Parse LSJ XML using a streaming SAX-style approach.
- * Extracts <entryFree>...</entryFree> blocks from the XML string using
- * a state machine, then parses each block individually. This avoids
- * loading the entire DOM tree into memory at once.
+ * Read the entries of an LSJ XML file one at a time, so that the caller can
+ * pause between them. Finds each <entryFree>...</entryFree> block in the string
+ * and parses it by itself, which avoids holding the whole DOM tree in memory.
  *
- * @param xml - The full XML string to parse
- * @param onEntry - Callback invoked for each successfully parsed entry
- * @returns The total number of entries parsed
+ * @returns Each entry, and how far into the file it ends, from 0 to 1
  */
-export function parseLSJStream(xml: string, onEntry: EntryCallback): number {
-  let count = 0;
+export function* readLSJEntries(xml: string): Generator<{ entry: DictionaryEntry; position: number }> {
   let id = 1;
   let startIdx = 0;
 
@@ -418,17 +283,27 @@ export function parseLSJStream(xml: string, onEntry: EntryCallback): number {
     const entryEnd = xml.indexOf(closeTag, entryStart);
     if (entryEnd === -1) break;
 
-    const entryXml = xml.slice(entryStart, entryEnd + closeTag.length);
-    const entry = parseEntry(entryXml, id);
-
-    if (entry) {
-      onEntry(entry);
-      count++;
-      id++;
-    }
-
     startIdx = entryEnd + closeTag.length;
+    const entry = parseEntry(xml.slice(entryStart, startIdx), id);
+    if (entry) {
+      id++;
+      yield { entry, position: startIdx / xml.length };
+    }
   }
+}
 
+/**
+ * Parse a whole LSJ XML file in one go.
+ *
+ * @param xml - The full XML string to parse
+ * @param onEntry - Callback invoked for each successfully parsed entry
+ * @returns The total number of entries parsed
+ */
+export function parseLSJStream(xml: string, onEntry: EntryCallback): number {
+  let count = 0;
+  for (const { entry } of readLSJEntries(xml)) {
+    onEntry(entry);
+    count++;
+  }
   return count;
 }

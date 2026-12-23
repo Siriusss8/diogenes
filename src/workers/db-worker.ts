@@ -10,7 +10,7 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import type { WorkerRequest, WorkerResponse } from '@/types/worker-messages';
 import type { DbStatus, DictionaryEntry, MorphAnalysis, Sense, Citation } from '@/types/index';
-import { createSchema, upgradeSchema, resetMorphology, INSERT_MORPHOLOGY } from '@/lib/db-schema';
+import { createSchema, upgradeSchema, beginEntries, finishEntries, clearLeftovers, resetMorphology, INSERT_MORPHOLOGY, NEXT_ENTRIES, NEXT_ENTRIES_FTS } from '@/lib/db-schema';
 import { describeTags } from '@/lib/morph-tags';
 import type { MorphRow } from '@/lib/parsers/morpheus-parser';
 import { isGreekScript, toGreek, normalizeForm, normalizeGreek } from '@/lib/transliterator';
@@ -568,33 +568,46 @@ function handleBookmarkList(id: string): WorkerResponse {
   }
 }
 
+/** Run a change to the database as a whole, or not at all. */
+function change(id: string, apply: (db: Database) => void): WorkerResponse {
+  try {
+    db!.transaction(apply);
+    return { id, type: 'setup.done' };
+  } catch (err) {
+    return { id, type: 'error', message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /**
- * Handle 'setup.insertEntries' request — bulk insert dictionary entries.
+ * Handle 'setup.insertEntries' request — add to the new set of entries.
  */
 function handleSetupInsertEntries(
   id: string,
-  entries: Array<{id: number; lemma: string; lemmaNormalized: string; shortDef: string | null; content: string; source: string}>,
+  entries: Extract<WorkerRequest, { type: 'setup.insertEntries' }>['entries'],
 ): WorkerResponse {
-  try {
-    db!.exec('BEGIN TRANSACTION');
-
-    for (const entry of entries) {
-      db!.exec(
-        'INSERT OR REPLACE INTO entries (id, lemma, lemma_normalized, short_def, content, source) VALUES (?, ?, ?, ?, ?, ?)',
-        { bind: [entry.id, entry.lemma, entry.lemmaNormalized, entry.shortDef, entry.content, entry.source] }
-      );
-      db!.exec(
-        'INSERT OR REPLACE INTO entries_fts (rowid, lemma, lemma_normalized, short_def) VALUES (?, ?, ?, ?)',
-        { bind: [entry.id, entry.lemma, entry.lemmaNormalized, entry.shortDef ?? ''] }
-      );
+  return change(id, db => {
+    const insert = db.prepare(`INSERT INTO ${NEXT_ENTRIES} (id, lemma, lemma_normalized, short_def, content, source) VALUES (?, ?, ?, ?, ?, ?)`);
+    const index = db.prepare(`INSERT INTO ${NEXT_ENTRIES_FTS} (rowid, lemma, lemma_normalized, short_def) VALUES (?, ?, ?, ?)`);
+    try {
+      for (const entry of entries) {
+        insert.bind([entry.id, entry.lemma, entry.lemmaNormalized, entry.shortDef, entry.content, entry.source]).stepReset();
+        index.bind([entry.id, entry.lemma, entry.lemmaNormalized, entry.shortDef]).stepReset();
+      }
+    } finally {
+      insert.finalize();
+      index.finalize();
     }
+  });
+}
 
-    db!.exec('COMMIT');
-    return { id, type: 'setup.done' };
-  } catch (err) {
-    try { db!.exec('ROLLBACK'); } catch { /* ignore rollback errors */ }
-    return { id, type: 'error', message: err instanceof Error ? err.message : String(err) };
-  }
+/**
+ * Handle 'setup.finishEntries' request — replace the entries with the new set.
+ */
+function handleSetupFinishEntries(id: string, version: string): WorkerResponse {
+  return change(id, db => {
+    finishEntries(db);
+    db.exec("INSERT OR REPLACE INTO metadata (key, value) VALUES ('version', ?)", { bind: [version] });
+  });
 }
 
 /**
@@ -690,6 +703,18 @@ function handleMessage(request: WorkerRequest): WorkerResponse {
 
     case 'bookmark.list':
       return handleBookmarkList(request.id);
+
+    case 'setup.beginEntries':
+      return change(request.id, beginEntries);
+
+    case 'setup.finishEntries':
+      return handleSetupFinishEntries(request.id, request.version);
+
+    case 'setup.clearLeftovers': {
+      let more = false;
+      const response = change(request.id, db => { more = clearLeftovers(db); });
+      return response.type === 'setup.done' ? { ...response, more } : response;
+    }
 
     case 'setup.insertEntries':
       return handleSetupInsertEntries(request.id, request.entries);

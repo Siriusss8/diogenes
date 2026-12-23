@@ -136,7 +136,7 @@ src/
 ├── workers/
 │   └── db-worker.ts        # SQLite WASM worker (OPFS)
 ├── styles/
-│   └── theme.css           # CSS custom properties (dark academic)
+│   └── theme.css           # CSS custom properties (light and dark, see DESIGN.md)
 ├── types/
 │   ├── index.ts            # Data model interfaces
 │   └── worker-messages.ts  # Worker request/response types

@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="32" fill="#141820" stroke="#d4a853" stroke-width="4" stroke-opacity="0.5"/>
-  <text x="96" y="138" font-family="serif" font-size="120" font-weight="bold" fill="#d4a853" text-anchor="middle">Δ</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#e88a54"/>
+  <g transform="translate(32 32) scale(.76) translate(-32 -32)">
+    <path fill="none" stroke="#14100e" stroke-width="4.6" d="M29 11.6C14.5 6.5 9.5 15.5 17.5 30M35 11.6C49.5 6.5 54.5 15.5 46.5 30"/>
+    <path fill="#14100e" fill-rule="evenodd" d="M21.5 3H42.5L41 9H38.4C37.9 14.5 38.3 18.8 39.8 21.4C46.5 23 52.5 27.2 52.5 35C52.5 44 42 50 37.2 55.5H41L43 61H21L23 55.5H26.8C22 50 11.5 44 11.5 35C11.5 27.2 17.5 23 24.2 21.4C25.7 18.8 26.1 14.5 25.6 9H23Z M30.8 26H33.2L41.5 46.5H22.5Z"/>
+  </g>
 </svg>

@@ -2,6 +2,7 @@ import { isGreekScript, toGreek } from '@/lib/transliterator';
 import { applyMark, deleteBack, insertText } from '@/lib/greek-accents';
 import type { GreekMark, TextEdit } from '@/lib/greek-accents';
 import { BOX_SIZING } from '@/styles/box-sizing';
+import { icon } from './icons';
 
 /**
  * `<search-bar>` Web Component
@@ -146,6 +147,7 @@ export class SearchBar extends HTMLElement {
     this._shadow.innerHTML = `
       <style>${SearchBar.styles}</style>
       <div class="search-bar">
+        ${icon('search')}
         <input
           id="search-input"
           type="text"
@@ -404,30 +406,40 @@ export class SearchBar extends HTMLElement {
       position: relative;
     }
 
+    .search-bar > .icon {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      font-size: 1.125rem;
+      color: var(--color-text-muted);
+      pointer-events: none;
+    }
+
     #search-input {
       width: 100%;
-      box-sizing: border-box;
       font-family: var(--font-greek);
-      font-size: var(--text-lg, 1.125rem);
-      padding: var(--space-4, 1rem) var(--space-6, 1.5rem);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
-      background: var(--color-surface);
+      font-size: 1.3125rem;
+      padding: 0 var(--space-4, 1rem) 0 3rem;
+      border: 1.5px solid var(--color-control-border);
+      border-radius: var(--radius-md, 0.1875rem);
+      background: var(--color-bg);
       color: var(--color-text);
+      caret-color: var(--color-primary);
       outline: none;
+      height: 3.125rem;
       min-height: var(--tap-target-min, 44px);
-      letter-spacing: 0.01em;
     }
 
     #search-input:focus {
-      border-color: var(--color-primary);
-      box-shadow: 0 0 0 3px rgba(212, 168, 83, 0.15), var(--shadow-glow);
+      border-color: var(--color-border-focus);
+      box-shadow: 0 0 0 1.5px var(--color-border-focus);
     }
 
     #search-input::placeholder {
       color: var(--color-text-muted);
+      opacity: 1;
       font-family: var(--font-ui);
-      font-style: italic;
+      font-size: var(--text-lg, 1.1875rem);
     }
 
     .suggestions-dropdown {
@@ -438,9 +450,10 @@ export class SearchBar extends HTMLElement {
       margin: 0;
       padding: var(--space-2, 0.5rem) 0;
       list-style: none;
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
+      --color-surface-hover: var(--color-raised-hover);
+      background: var(--color-raised);
+      border: 1px solid var(--color-raised-border);
+      border-radius: var(--radius-lg, 0.1875rem);
       box-shadow: var(--shadow-lg);
       max-height: 280px;
       overflow-y: auto;
@@ -454,9 +467,9 @@ export class SearchBar extends HTMLElement {
 
     .suggestion-item {
       font-family: var(--font-greek);
-      font-size: var(--text-lg, 1.125rem);
+      font-size: var(--text-lg, 1.1875rem);
       line-height: var(--leading-tight, 1.25);
-      padding: var(--space-2, 0.5rem) var(--space-6, 1.5rem);
+      padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-2, 0.5rem) 3rem;
       cursor: pointer;
       color: var(--color-text);
       min-height: var(--tap-target-min, 44px);
@@ -467,14 +480,12 @@ export class SearchBar extends HTMLElement {
     @media (hover: hover) and (pointer: fine) {
       .suggestion-item:hover {
         background: var(--color-surface-hover);
-        color: var(--color-primary);
       }
     }
 
     .suggestion-item[aria-selected="true"] {
-      background: var(--color-surface-hover);
-      color: var(--color-primary);
-      font-weight: 600;
+      background: var(--color-selected);
+      color: var(--color-selected-headword);
     }
 
     .sr-only {

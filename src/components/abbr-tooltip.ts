@@ -135,12 +135,12 @@ export class AbbrTooltip {
       max-width: min(280px, calc(100vw - 12px));
       padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
       font-family: var(--font-ui);
-      font-size: var(--text-xs, 0.75rem);
+      font-size: var(--text-sm, 0.9375rem);
       line-height: var(--leading-normal, 1.5);
       color: var(--color-text);
-      background: var(--color-bg-tertiary);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm, 0.25rem);
+      background: var(--color-raised);
+      border: 1px solid var(--color-raised-border);
+      border-radius: var(--radius-sm, 0.125rem);
       box-shadow: var(--shadow-md);
       pointer-events: none;
       visibility: hidden;

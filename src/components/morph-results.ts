@@ -154,88 +154,87 @@ export class MorphResults extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      color: var(--color-text, #212529);
+      font-family: var(--font-ui);
+      color: var(--color-text);
       line-height: var(--leading-normal, 1.5);
     }
 
     .morph-results {
-      padding: var(--space-4, 1rem);
+      padding: var(--space-6, 1.5rem) var(--entry-gutter, 1.25rem);
     }
 
     .morph-results .missing {
-      font-family: var(--font-ui, system-ui, sans-serif);
+      font-family: var(--font-ui);
     }
 
     .morph-results.empty {
-      text-align: center;
-      padding: var(--space-8, 2rem) var(--space-4, 1rem);
+      padding: var(--space-8, 2rem) var(--entry-gutter, 1.25rem);
     }
 
     .empty-message {
-      color: var(--color-text-muted, #6c757d);
-      font-size: var(--text-lg, 1.125rem);
+      color: var(--color-text-muted);
+      font-size: var(--text-lg, 1.1875rem);
       margin: 0;
     }
 
     .caption {
-      color: var(--color-text-secondary, #495057);
-      font-size: var(--text-sm, 0.875rem);
-      margin: 0 0 var(--space-2, 0.5rem) 0;
+      color: var(--color-text-secondary);
+      font-size: var(--text-base, 1.0625rem);
+      margin: 0;
     }
 
     .caption [lang="grc"] {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      color: var(--color-text, #212529);
+      font-family: var(--font-greek);
+      font-size: 1.0625em;
+      color: var(--color-text);
     }
 
     .missing {
-      font-size: var(--text-sm, 0.875rem);
+      font-size: var(--text-sm, 0.9375rem);
       font-weight: 400;
-      color: var(--color-text-muted, #6c757d);
+      color: var(--color-text-muted);
     }
 
     .lemma-group {
-      margin-bottom: var(--space-6, 1.5rem);
-      padding-bottom: var(--space-4, 1rem);
-      border-bottom: 1px solid var(--color-border, #dee2e6);
+      margin-bottom: var(--space-2, 0.5rem);
     }
 
     .lemma-group:last-child {
       margin-bottom: 0;
-      padding-bottom: 0;
-      border-bottom: none;
     }
 
     .lemma-heading {
-      margin: 0 0 var(--space-2, 0.5rem) 0;
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-xl, 1.25rem);
+      margin: 0;
+      font-family: var(--font-greek);
+      font-size: var(--text-2xl, 1.625rem);
+      font-weight: 400;
     }
 
     .lemma-button {
-      font-family: var(--font-greek, 'Noto Serif', serif);
+      font-family: var(--font-greek);
       font-size: inherit;
-      font-weight: 700;
-      color: var(--color-primary, #4c6ef5);
+      font-weight: 400;
+      color: var(--color-primary);
       background: none;
       border: none;
       padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
       margin: calc(-1 * var(--space-1, 0.25rem)) calc(-1 * var(--space-2, 0.5rem));
       cursor: pointer;
-      border-radius: var(--radius-sm, 0.25rem);
+      border-radius: var(--radius-sm, 0.125rem);
       min-height: var(--tap-target-min, 44px);
       min-width: var(--tap-target-min, 44px);
       display: inline-flex;
       align-items: center;
       transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       text-decoration: underline;
-      text-decoration-color: transparent;
+      text-decoration-color: var(--color-control-border);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
     }
 
     @media (hover: hover) and (pointer: fine) {
       .lemma-button:hover {
-        background: var(--color-surface-hover, #f1f3f5);
+        background: var(--color-surface-hover);
         text-decoration-color: currentColor;
       }
     }
@@ -245,7 +244,7 @@ export class MorphResults extends HTMLElement {
     }
 
     .lemma-button:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
     }
 
@@ -259,48 +258,36 @@ export class MorphResults extends HTMLElement {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: var(--space-2, 0.5rem);
-      padding: var(--space-2, 0.5rem) 0;
-      border-bottom: 1px solid var(--color-bg-tertiary, #e9ecef);
-    }
-
-    .analysis-item:last-child {
-      border-bottom: none;
+      gap: 0 var(--space-3, 0.75rem);
+      padding: var(--space-1, 0.25rem) 0;
     }
 
     .part-of-speech {
       font-weight: 600;
-      color: var(--color-text, #212529);
-      font-size: var(--text-base, 1rem);
-      text-transform: capitalize;
+      color: var(--color-text);
+      font-size: var(--text-base, 1.0625rem);
     }
 
     .parsing-fields {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-2, 0.5rem);
+      gap: 0 var(--space-3, 0.75rem);
     }
 
     .field {
       display: inline-flex;
       align-items: baseline;
       gap: var(--space-1, 0.25rem);
-      font-size: var(--text-sm, 0.875rem);
-      background: var(--color-bg-secondary, #f8f9fa);
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      border-radius: var(--radius-sm, 0.25rem);
+      font-size: var(--text-base, 1.0625rem);
     }
 
     .field-label {
-      color: var(--color-text-muted, #6c757d);
-      font-size: var(--text-xs, 0.75rem);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      color: var(--color-text-muted);
+      font-size: var(--text-sm, 0.9375rem);
     }
 
     .field-value {
-      color: var(--color-text-secondary, #495057);
-      font-weight: 500;
+      color: var(--color-text);
     }
   `;
 }

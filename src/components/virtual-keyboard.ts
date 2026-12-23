@@ -179,7 +179,7 @@ export class VirtualKeyboard extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
+      font-family: var(--font-ui);
     }
 
     .keyboard-container {
@@ -201,8 +201,8 @@ export class VirtualKeyboard extends HTMLElement {
 
     .hint {
       margin: 0 0 var(--space-2, 0.5rem);
-      font-size: var(--text-xs, 0.75rem);
-      color: var(--color-text-muted, #6c757d);
+      font-size: var(--text-sm, 0.9375rem);
+      color: var(--color-text-muted);
     }
 
     .key-grid {
@@ -212,17 +212,17 @@ export class VirtualKeyboard extends HTMLElement {
     }
 
     .key {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-lg, 1.125rem);
+      font-family: var(--font-greek);
+      font-size: var(--text-xl, 1.375rem);
       min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-sm, 0.25rem);
-      background: var(--color-surface, #ffffff);
-      color: var(--color-text, #212529);
+      border: 1px solid var(--color-control-border);
+      border-radius: var(--radius-sm, 0.125rem);
+      background: var(--color-bg);
+      color: var(--color-text);
       cursor: pointer;
       padding: 0;
       transition: background var(--transition-fast, 150ms ease),
@@ -242,7 +242,7 @@ export class VirtualKeyboard extends HTMLElement {
       line-height: 1;
       height: var(--tap-target-min, 44px);
       padding-top: 1.125rem;
-      color: var(--color-primary, #4c6ef5);
+      color: var(--color-primary);
     }
 
     .key.mark[data-mark="iota"] {
@@ -250,16 +250,16 @@ export class VirtualKeyboard extends HTMLElement {
     }
 
     .key.search {
-      font-family: var(--font-ui, system-ui, sans-serif);
-      font-size: var(--text-sm, 0.875rem);
-      font-weight: 500;
-      color: var(--color-primary-text, #ffffff);
-      background: var(--color-primary, #4c6ef5);
-      border-color: var(--color-primary, #4c6ef5);
+      font-family: var(--font-ui);
+      font-size: var(--text-base, 1.0625rem);
+      font-weight: 600;
+      color: var(--color-primary-text);
+      background: var(--color-primary);
+      border-color: var(--color-primary);
     }
 
     .key:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
     }
 
@@ -273,18 +273,18 @@ export class VirtualKeyboard extends HTMLElement {
 
     @media (hover: hover) and (pointer: fine) {
       .key:hover {
-        background: var(--color-surface-hover, #f1f3f5);
-        border-color: var(--color-border-focus, #4c6ef5);
+        background: var(--color-surface-hover);
+        border-color: var(--color-border-focus);
       }
 
       .key.search:hover {
-        background: var(--color-primary-hover, #364fc7);
+        background: var(--color-primary-hover);
       }
     }
 
     .key:active {
       transform: scale(0.95);
-      background: var(--color-bg-tertiary, #e9ecef);
+      background: var(--color-bg-tertiary);
     }
 
     @media (prefers-reduced-motion: reduce) {

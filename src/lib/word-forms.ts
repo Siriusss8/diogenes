@@ -8,6 +8,7 @@ import { downloadSource } from './download-source';
 import { createMorpheusParser, type MorphRow } from './parsers/morpheus-parser';
 import type { SearchEngine } from './search-engine';
 import { unzip } from './unzip';
+import { yieldToPage } from './yield-to-page';
 import type { WorkerRequest, DistributiveOmit } from '@/types/worker-messages';
 
 /** Rows per message. Searches run between batches, so this keeps them quick. */
@@ -19,18 +20,6 @@ const READ_SHARE = 0.3;
 
 /** Longest stretch of reading, in milliseconds, before the page gets a turn. */
 const MAX_STRETCH = 20;
-
-/** Let the page handle input and repaint. Unlike a timer, this isn't slowed in background tabs. */
-function yieldToPage(): Promise<void> {
-  return new Promise(resolve => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
-}
 
 /** Import the zipped Morpheus file, replacing any word forms already there. */
 export async function importWordForms(
