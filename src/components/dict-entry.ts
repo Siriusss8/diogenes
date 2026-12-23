@@ -162,7 +162,7 @@ export class DictEntry extends HTMLElement {
 
     return `
       <div class="sense sense-level-${sense.level}">
-        <span class="sense-label">${this.escapeHtml(sense.label)}</span>
+        ${sense.label ? `<span class="sense-label">${this.escapeHtml(sense.label)}</span>` : ''}
         <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
         ${hasCitations ? this.renderCitations(sense) : ''}
       </div>
@@ -389,6 +389,7 @@ export class DictEntry extends HTMLElement {
       padding-left: var(--space-4, 1rem);
     }
 
+    .sense-level-0,
     .sense-level-1 { padding-left: 0; }
     .sense-level-2 { padding-left: var(--space-4, 1rem); }
     .sense-level-3 { padding-left: calc(var(--space-4, 1rem) * 2); }
