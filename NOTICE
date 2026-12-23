@@ -75,9 +75,9 @@ speech, tense, mood, voice, person, number, case, gender).
 Bundled Fonts
 =============
 
-Cormorant Garamond, Inter and Noto Serif are distributed with the application
-under the SIL Open Font License 1.1 (OFL-1.1), through the @fontsource-variable
-npm packages. Each package contains its font's copyright notice and license.
+GFS Didot, Source Sans 3 and Noto Serif are distributed with the application
+under the SIL Open Font License 1.1 (OFL-1.1), through the @fontsource and
+@fontsource-variable npm packages. Each package contains its font's copyright notice and license.
 License URL: https://openfontlicense.org/
 
 
