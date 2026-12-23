@@ -241,6 +241,7 @@ describe('Accessibility Audit', () => {
       {
         form: 'λόγων',
         lemma: 'λόγος',
+        headword: 'λόγος',
         partOfSpeech: 'noun',
         parsing: { case: 'genitive', number: 'plural', gender: 'masculine' },
       },

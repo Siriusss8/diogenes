@@ -5,6 +5,7 @@ import type {
   BookmarkItem,
   DbStatus,
 } from './index';
+import type { MorphRow } from '@/lib/parsers/morpheus-parser';
 
 /** Distributive Omit that preserves discriminated union members. */
 export type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
@@ -21,7 +22,8 @@ export type WorkerRequest =
   | { id: string; type: 'bookmark.list' }
   | { id: string; type: 'status' }
   | { id: string; type: 'setup.insertEntries'; entries: Array<{id: number; lemma: string; lemmaNormalized: string; shortDef: string | null; content: string; source: string}> }
-  | { id: string; type: 'setup.insertMorphology'; rows: Array<{form: string; formNormalized: string; lemma: string; partOfSpeech: string; parseCode: string}> }
+  | { id: string; type: 'setup.beginMorphology' }
+  | { id: string; type: 'setup.insertMorphology'; rows: MorphRow[] }
   | { id: string; type: 'setup.setMetadata'; key: string; value: string };
 
 export type WorkerResponse =

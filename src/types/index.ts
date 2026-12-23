@@ -27,7 +27,8 @@ export interface Citation {
 
 export interface MorphAnalysis {
   form: string;               // the inflected form queried
-  lemma: string;              // dictionary headword
+  lemma: string;              // headword, as Morpheus spells it
+  headword: string | null;    // the same as the dictionary spells it, if it has it
   partOfSpeech: string;
   parsing: MorphParsing;
 }

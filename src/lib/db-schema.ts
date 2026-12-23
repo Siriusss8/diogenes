@@ -7,6 +7,22 @@
  */
 
 /**
+ * Morphological mappings: a form without accents, a headword it can belong to,
+ * and the Morpheus tags it has there. Forms are found by the primary key, so
+ * the table needs no other index.
+ */
+const CREATE_MORPHOLOGY = `CREATE TABLE morphology (
+  form_normalized TEXT NOT NULL,
+  lemma TEXT NOT NULL,
+  tags TEXT NOT NULL,
+  PRIMARY KEY (form_normalized, lemma)
+) WITHOUT ROWID`;
+
+/** Add a form, or more tags for one that is there already. */
+export const INSERT_MORPHOLOGY = `INSERT INTO morphology (form_normalized, lemma, tags) VALUES (?, ?, ?)
+  ON CONFLICT DO UPDATE SET tags = tags || ' ' || excluded.tags`;
+
+/**
  * SQL statements to create the database schema.
  * Executed in order during first-time initialization.
  */
@@ -31,15 +47,7 @@ export const SCHEMA_STATEMENTS: string[] = [
   tokenize='unicode61 remove_diacritics 2'
 )`,
 
-  // Morphological mappings (inflected form → lemma + parse)
-  `CREATE TABLE morphology (
-  id INTEGER PRIMARY KEY,
-  form TEXT NOT NULL,
-  form_normalized TEXT NOT NULL,
-  lemma TEXT NOT NULL,
-  part_of_speech TEXT NOT NULL,
-  parse_code TEXT NOT NULL
-)`,
+  CREATE_MORPHOLOGY,
 
   // Search history
   `CREATE TABLE history (
@@ -61,10 +69,6 @@ export const SCHEMA_STATEMENTS: string[] = [
   value TEXT NOT NULL
 )`,
 
-  // Indexes for fast morphology lookups
-  `CREATE INDEX idx_morph_form ON morphology(form_normalized)`,
-  `CREATE INDEX idx_morph_lemma ON morphology(lemma)`,
-
   // Prefix index for autocomplete
   `CREATE INDEX idx_entries_prefix ON entries(lemma_normalized)`,
 ];
@@ -79,4 +83,23 @@ export function createSchema(db: { exec: (sql: string) => unknown }): void {
   for (const sql of SCHEMA_STATEMENTS) {
     db.exec(sql);
   }
+}
+
+/** Empty the morphology table, ready for an import. */
+export function resetMorphology(db: { exec: (sql: string) => unknown }): void {
+  db.exec("DELETE FROM metadata WHERE key = 'morph_count'");
+  db.exec('DROP TABLE IF EXISTS morphology');
+  db.exec(CREATE_MORPHOLOGY);
+}
+
+/**
+ * Bring an existing database up to date. Databases set up before word forms
+ * were imported have an unused morphology table of a different shape.
+ */
+export function upgradeSchema(db: {
+  exec: (sql: string) => unknown;
+  selectValue: (sql: string) => unknown;
+}): void {
+  const isCurrent = db.selectValue("SELECT count(*) FROM pragma_table_info('morphology') WHERE name = 'tags'");
+  if (!isCurrent) resetMorphology(db);
 }

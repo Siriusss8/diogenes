@@ -150,6 +150,18 @@ export function normalizeGreek(greek: string): string {
 }
 
 /**
+ * Reduce an inflected form to its bare letters, for matching typed forms with
+ * stored ones. Besides accents, this ignores capitals and the hyphens in some
+ * Morpheus forms. The mark that ends an elided word is kept, since λέγε’ and
+ * λέγε are different forms, but always written the same way.
+ */
+export function normalizeForm(form: string): string {
+  return normalizeGreek(form.toLowerCase())
+    .replace(/[-;\s]/g, '')
+    .replace(/['’‘ʼ᾽᾿]$/, '’');
+}
+
+/**
  * Create a Transliterator instance with all methods bound.
  */
 export function createTransliterator(): Transliterator {

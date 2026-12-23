@@ -14,6 +14,7 @@
 import type { DictionaryEntry } from '@/types/index';
 import type { ShortDefEntry } from '@/lib/parsers/shortdefs-parser';
 import type { MorphRow } from '@/lib/parsers/morpheus-parser';
+import { INSERT_MORPHOLOGY } from '@/lib/db-schema';
 
 /**
  * Abstraction over the database execution layer.
@@ -142,8 +143,8 @@ export function bulkInsert(
 
     for (const row of batch) {
       db.run(
-        'INSERT INTO morphology (form, form_normalized, lemma, part_of_speech, parse_code) VALUES (?, ?, ?, ?, ?)',
-        [row.form, row.formNormalized, row.lemma, row.partOfSpeech, row.parseCode],
+        INSERT_MORPHOLOGY,
+        [row.formNormalized, row.lemma, row.tags],
       );
     }
 

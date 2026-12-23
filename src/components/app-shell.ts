@@ -1,6 +1,6 @@
 import type { SearchEngine } from '@/lib/search-engine';
-import type { DictionaryEntry, BookmarkItem } from '@/types/index';
-import { normalizeGreek } from '@/lib/transliterator';
+import type { DictionaryEntry, MorphAnalysis, BookmarkItem } from '@/types/index';
+import { isGreekScript, normalizeGreek, toGreek } from '@/lib/transliterator';
 import './search-bar';
 import './search-results';
 import './dict-entry';
@@ -161,6 +161,7 @@ export class AppShell extends HTMLElement {
           </div>
           <button class="bookmarks-toggle" aria-label="Toggle bookmarks panel" aria-expanded="${this._bookmarksPanelVisible}" aria-controls="bookmarks-section"><span class="btn-icon" aria-hidden="true">✧</span><span class="btn-label">Saved</span></button>
         </header>
+        <p class="notice" hidden><span role="status"></span> <span aria-hidden="true"></span></p>
         <section id="keyboard-section" class="keyboard-section${this._keyboardVisible ? '' : ' hidden'}" aria-label="Virtual keyboard section">
           <virtual-keyboard></virtual-keyboard>
         </section>
@@ -318,13 +319,33 @@ export class AppShell extends HTMLElement {
     this.handleSearch(query);
   }
 
+  /**
+   * Show a line of text under the header, or hide it when given none. Changing
+   * progress is kept apart so that screen readers don't announce every step.
+   */
+  showNotice(text: string, progress = ''): void {
+    const notice = this._shadow.querySelector<HTMLElement>('.notice');
+    if (!notice) return;
+    const [message, detail] = notice.children;
+    notice.hidden = text === '';
+    if (message.textContent !== text) message.textContent = text;
+    detail.textContent = progress;
+  }
+
   private async handleSearch(query: string): Promise<void> {
     if (!this._searchEngine) return;
     const search = ++this._latestSearch;
 
     try {
-      const { entries, suggestions } = await this._searchEngine.search(query);
+      const [found, analyses] = await Promise.all([
+        this._searchEngine.search(query),
+        this.analyzeForm(query),
+      ]);
+      const headwords = await this.findHeadwords(analyses);
       if (search !== this._latestSearch) return;
+
+      const entries = this.mergeResults(query, found.entries, headwords);
+      const suggestions = headwords.length > 0 ? [] : found.suggestions;
       const searchResults = this.searchResultsEl;
       if (searchResults) {
         searchResults.results = entries;
@@ -337,17 +358,14 @@ export class AppShell extends HTMLElement {
         countEl.textContent = entries.length > 0 ? String(entries.length) : '';
       }
 
-      const match = this.findExactMatch(query, entries);
+      // Open the word itself, or else the only headword it is a form of
+      const spelledAlike = entries.some(entry => this.isSpelledAlike(query, entry.lemma));
+      const match = this.findExactMatch(query, entries)
+        ?? (!spelledAlike && headwords.length === 1 ? headwords[0] : null);
       if (match) searchResults?.select(match);
+      this.hideMorphResults();
       this.openEntry(match);
-
-      // If no dictionary results, try morphological analysis
-      if (entries.length === 0) {
-        await this.handleMorphologyFallback(query);
-      } else {
-        // Hide morph results when we have dict results
-        this.hideMorphResults();
-      }
+      this.showMorphResults(analyses);
 
       // Record in history
       this.addToHistory(query);
@@ -361,32 +379,56 @@ export class AppShell extends HTMLElement {
    * alike; if they can't, the choice is left to the user.
    */
   private findExactMatch(query: string, entries: DictionaryEntry[]): DictionaryEntry | null {
-    const word = query.trim();
+    const word = this.toGreekWord(query);
     const sameAccents = entries.filter(entry => entry.lemma === word);
     if (sameAccents.length === 1) return sameAccents[0];
 
-    const plain = (text: string) => normalizeGreek(text).replace(/-/g, '');
-    const sameLetters = entries.filter(entry => plain(entry.lemma) === plain(word));
+    const sameLetters = entries.filter(entry => this.isSpelledAlike(word, entry.lemma));
     return sameLetters.length === 1 ? sameLetters[0] : null;
   }
 
-  private async handleMorphologyFallback(query: string): Promise<void> {
-    if (!this._searchEngine) return;
+  private toGreekWord(query: string): string {
+    const word = query.trim();
+    return isGreekScript(word) ? word : toGreek(word);
+  }
 
+  /** Whether a query is a headword, leaving accents and hyphens aside. */
+  private isSpelledAlike(query: string, lemma: string): boolean {
+    const plain = (text: string) => normalizeGreek(text).replace(/-/g, '');
+    return plain(this.toGreekWord(query)) === plain(lemma);
+  }
+
+  /** The headwords a query is an inflected form of, other than itself. */
+  private async analyzeForm(query: string): Promise<MorphAnalysis[]> {
     try {
-      const analyses = await this._searchEngine.analyzeMorphology(query);
-      const morphResults = this.morphResultsEl;
-      if (morphResults) {
-        if (analyses.length > 0) {
-          morphResults.analyses = analyses;
-          morphResults.classList.remove('hidden');
-        } else {
-          this.hideMorphResults();
-        }
-      }
+      const analyses = await this._searchEngine!.analyzeMorphology(query);
+      return analyses.filter(analysis => !this.isSpelledAlike(query, analysis.lemma));
     } catch {
-      this.hideMorphResults();
+      return []; // The dictionary results are still worth showing
     }
+  }
+
+  private async findHeadwords(analyses: MorphAnalysis[]): Promise<DictionaryEntry[]> {
+    const lemmas = new Set(analyses.flatMap(analysis => analysis.headword ?? []));
+    const entries = await Promise.all([...lemmas].map(lemma => this._searchEngine!.lookupLemma(lemma)));
+    return entries.filter(entry => entry !== null);
+  }
+
+  /**
+   * List the word itself first, then the headwords it is a form of, then words
+   * that merely start the same.
+   */
+  private mergeResults(query: string, entries: DictionaryEntry[], headwords: DictionaryEntry[]): DictionaryEntry[] {
+    const isSame = (entry: DictionaryEntry) => this.isSpelledAlike(query, entry.lemma);
+    const ordered = [...entries.filter(isSame), ...headwords, ...entries];
+    return [...new Map(ordered.map(entry => [entry.id, entry])).values()];
+  }
+
+  private showMorphResults(analyses: MorphAnalysis[]): void {
+    const morphResults = this.morphResultsEl;
+    if (!morphResults || analyses.length === 0) return;
+    morphResults.analyses = analyses;
+    morphResults.classList.remove('hidden');
   }
 
   private hideMorphResults(): void {
@@ -448,7 +490,9 @@ export class AppShell extends HTMLElement {
 
   /** Show an entry from its beginning, or empty the panel when given null. */
   private openEntry(entry: DictionaryEntry | null): void {
-    this.hideMorphResults();
+    // The analysis of the searched form stays while one of its headwords is open
+    const analyses = this.morphResultsEl?.analyses ?? [];
+    if (!analyses.some(analysis => analysis.headword === entry?.lemma)) this.hideMorphResults();
     const dictEntry = this.dictEntryEl;
     if (dictEntry) {
       dictEntry.entry = entry;
@@ -475,6 +519,8 @@ export class AppShell extends HTMLElement {
     try {
       const entry = await this._searchEngine.lookupLemma(lemma);
       if (entry) {
+        const listed = this.searchResultsEl?.results.find(result => result.id === entry.id);
+        if (listed) this.searchResultsEl?.select(listed);
         this.openEntry(entry);
         this.revealEntry();
       }
@@ -922,6 +968,17 @@ export class AppShell extends HTMLElement {
 
     .back-to-results[hidden] {
       display: none;
+    }
+
+    .notice {
+      margin: 0 0 var(--space-4);
+      font-family: var(--font-ui);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+    }
+
+    .notice [aria-hidden] {
+      font-variant-numeric: tabular-nums;
     }
 
     .entry-panel morph-results {

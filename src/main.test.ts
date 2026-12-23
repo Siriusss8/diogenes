@@ -177,3 +177,54 @@ describe('Cross-origin isolation guard', () => {
     );
   });
 });
+
+describe('Adding word forms to an existing dictionary', () => {
+  const showNotice = vi.fn();
+  if (!customElements.get('app-shell')) {
+    customElements.define('app-shell', class extends HTMLElement { showNotice = showNotice; });
+  }
+
+  async function open(morphCount: number, addWordForms: () => Promise<boolean>, onLine = true) {
+    vi.resetModules();
+    showNotice.mockClear();
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(onLine);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.doMock('./components/app-shell', () => ({}));
+    vi.doMock('./lib/search-engine', () => ({
+      createSearchEngine: () => ({ getStatus: async () => ({ isReady: true, setupRequired: false, version: '1.0.0', entryCount: 9, morphCount }) }),
+    }));
+    const add = vi.fn(addWordForms);
+    vi.doMock('./lib/word-forms', () => ({ addWordForms: add }));
+    await import('./main');
+    await vi.waitFor(() => expect(document.querySelector('app-shell')).not.toBeNull());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return add;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should add them when the dictionary has none, then clear the notice', async () => {
+    expect(await open(0, async () => true)).toHaveBeenCalledTimes(1);
+    expect(showNotice).toHaveBeenLastCalledWith('');
+  });
+
+  it('should leave a complete dictionary alone', async () => {
+    expect(await open(340124, async () => true)).not.toHaveBeenCalled();
+  });
+
+  it('should wait until there is a connection', async () => {
+    expect(await open(0, async () => true, false)).not.toHaveBeenCalled();
+    expect(showNotice).not.toHaveBeenCalled();
+  });
+
+  it('should keep the dictionary open and say so when it fails', async () => {
+    await open(0, async () => { throw new Error('offline'); });
+    expect(document.querySelector('app-shell')).not.toBeNull();
+    expect(showNotice).toHaveBeenLastCalledWith(expect.stringMatching(/try again/));
+  });
+});

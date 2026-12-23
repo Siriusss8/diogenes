@@ -25,7 +25,7 @@ export const css: Record<string, string> = {
   'history-panel': componentCss('history-panel'),
   'bookmarks-panel': componentCss('bookmarks-panel'),
   'credits-panel': componentCss('credits-panel'),
-  'morph-results': componentCss('morph-results', { analyses: [{ form: 'λόγου', lemma: 'λόγος', partOfSpeech: 'noun', parsing: {} }] }),
+  'morph-results': componentCss('morph-results', { analyses: [{ form: 'λόγου', lemma: 'λόγος', headword: 'λόγος', partOfSpeech: 'noun', parsing: {} }] }),
 };
 
 /** Every rule as [selectors, declarations, enclosing @media]. */

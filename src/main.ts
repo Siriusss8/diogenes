@@ -3,8 +3,11 @@ import './style.css'
 import { createSearchEngine } from './lib/search-engine'
 import type { SearchEngine } from './lib/search-engine'
 import { SOURCE_URLS, getLSJFileUrls, resolveSourceUrl } from './lib/download-manager'
+import { downloadSource } from './lib/download-source'
+import { addWordForms } from './lib/word-forms'
 import { parseLSJStream } from './lib/parsers/lsj-parser'
 import { parseShortdefs } from './lib/parsers/shortdefs-parser'
+import type { AppShell } from './components/app-shell'
 import type { DictionaryEntry } from './types/index'
 import type { ShortDefEntry } from './lib/parsers/shortdefs-parser'
 
@@ -23,60 +26,6 @@ function registerServiceWorker(): void {
 
 /** Batch size for sending entries to the worker. */
 const BATCH_SIZE = 500
-
-/**
- * Download a source with progress reporting.
- */
-async function downloadSource(
-  url: string,
-  onProgress: (loaded: number, total: number | null) => void,
-): Promise<Uint8Array> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Download failed: HTTP ${response.status} for ${url}`)
-  }
-
-  // Guard against SPA/HTML fallbacks: a static host may return index.html
-  // (HTTP 200) for an unknown path instead of a 404. That would silently
-  // feed HTML to the XML/TSV parsers and produce zero entries.
-  const contentType = response.headers.get('Content-Type') ?? ''
-  if (contentType.includes('text/html')) {
-    throw new Error(
-      `Download for ${url} returned HTML (Content-Type: ${contentType}). ` +
-      `The data source path may be misconfigured for this environment.`
-    )
-  }
-
-  const contentLength = response.headers.get('Content-Length')
-  const total = contentLength ? parseInt(contentLength, 10) : null
-
-  if (!response.body) {
-    const buffer = await response.arrayBuffer()
-    const data = new Uint8Array(buffer)
-    onProgress(data.byteLength, data.byteLength)
-    return data
-  }
-
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let loaded = 0
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    loaded += value.byteLength
-    onProgress(loaded, total)
-  }
-
-  const result = new Uint8Array(loaded)
-  let offset = 0
-  for (const chunk of chunks) {
-    result.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return result
-}
 
 /**
  * Render the setup UI and run the setup pipeline.
@@ -230,7 +179,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
         }
 
         const processed = Math.min(i + BATCH_SIZE, totalEntries)
-        const pct = 60 + (processed / totalEntries) * 35
+        const pct = 60 + (processed / totalEntries) * 25
         showProgress(
           'Compiling database...',
           `Inserted ${processed} / ${totalEntries} entries`,
@@ -239,7 +188,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       }
 
       // Phase 7: Store version metadata
-      showProgress('Finalizing...', 'Storing metadata...', 97)
+      showProgress('Finalizing...', 'Storing metadata...', 85)
       const metaResp = await engine.sendRaw({
         type: 'setup.setMetadata',
         key: 'version',
@@ -247,6 +196,18 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       })
       if (metaResp.type === 'error') {
         throw new Error(`Set metadata failed: ${metaResp.message}`)
+      }
+
+      // Phase 8: Add word forms. The dictionary works without them, and the
+      // app tries again next time, so a failure here doesn't undo the setup.
+      let wordFormsFailed = false
+      try {
+        await addWordForms(engine, (done) => {
+          showProgress('Adding word forms...', `${Math.round(done * 100)}%`, 85 + done * 15)
+        })
+      } catch (err) {
+        console.warn('[Setup] Could not add word forms:', err)
+        wordFormsFailed = true
       }
 
       showProgress('Setup complete!', `${totalEntries} entries loaded`, 100)
@@ -259,7 +220,8 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 800))
 
       // Same engine is now ready for search (data is in the same worker's DB)
-      showApp(engine)
+      const shell = await showApp(engine)
+      if (wordFormsFailed) shell.showNotice(WORD_FORMS_FAILED)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       showError(message)
@@ -272,15 +234,31 @@ async function runSetup(engine: SearchEngine): Promise<void> {
 /**
  * Show the main app UI with the search engine connected.
  */
-function showApp(engine: SearchEngine): void {
-  // Import app-shell component
-  import('./components/app-shell').then(() => {
-    app.innerHTML = '<app-shell></app-shell>'
-    const shell = app.querySelector('app-shell') as import('./components/app-shell').AppShell
-    if (shell) {
-      shell.searchEngine = engine
-    }
-  })
+async function showApp(engine: SearchEngine): Promise<AppShell> {
+  await import('./components/app-shell')
+  const shell = document.createElement('app-shell') as AppShell
+  app.replaceChildren(shell)
+  shell.searchEngine = engine
+  return shell
+}
+
+const WORD_FORMS_FAILED = 'Couldn\u2019t add word forms. Diogenes will try again next time you open it.'
+
+/**
+ * Add word forms to a dictionary that was set up without them, while it stays
+ * usable.
+ */
+async function addMissingWordForms(engine: SearchEngine, shell: AppShell): Promise<void> {
+  if (!navigator.onLine) return
+  try {
+    await addWordForms(engine, (done) => {
+      shell.showNotice('Adding word forms, so you can look up any inflected word.', `${Math.round(done * 100)}%`)
+    })
+    shell.showNotice('')
+  } catch (err) {
+    console.warn('Could not add word forms:', err)
+    shell.showNotice(WORD_FORMS_FAILED)
+  }
 }
 
 /**
@@ -326,7 +304,8 @@ async function init(): Promise<void> {
         await runSetup(engine)
       }
     } else {
-      showApp(engine)
+      const shell = await showApp(engine)
+      if (status.morphCount === 0) await addMissingWordForms(engine, shell)
     }
   } catch (err) {
     if (!navigator.onLine) {

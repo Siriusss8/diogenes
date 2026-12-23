@@ -13,6 +13,7 @@ function makeMorphAnalysis(overrides: Partial<MorphAnalysis> = {}): MorphAnalysi
   return {
     form: 'λόγων',
     lemma: 'λόγος',
+    headword: overrides.lemma ?? 'λόγος',
     partOfSpeech: 'noun',
     parsing: {
       case: 'genitive',
@@ -318,6 +319,33 @@ describe('morph-results', () => {
       const shadow = el.shadowRoot!;
       const list = shadow.querySelector('.analyses-list');
       expect(list!.getAttribute('aria-label')).toContain('λόγος');
+    });
+  });
+
+  describe('what the form belongs to', () => {
+    it('says which form the analysis is for', () => {
+      el.analyses = [makeMorphAnalysis()];
+      const caption = el.shadowRoot!.querySelector('.caption')!;
+      expect(caption.textContent!.replace(/\s+/g, ' ').trim()).toBe('λόγων is a form of');
+      expect(caption.querySelector('[lang="grc"]')!.textContent).toBe('λόγων');
+    });
+
+    it('looks up the headword as the dictionary spells it', () => {
+      el.analyses = [makeMorphAnalysis({ lemma: 'ἀβλάβεια', headword: 'ἀβλάβ-εια' })];
+      const handler = vi.fn();
+      el.addEventListener('lookup-lemma', handler);
+      const button = el.shadowRoot!.querySelector('.lemma-button') as HTMLButtonElement;
+      expect(button.textContent!.trim()).toBe('ἀβλάβεια');
+      button.click();
+      expect(handler.mock.calls[0][0].detail).toEqual({ lemma: 'ἀβλάβ-εια' });
+    });
+
+    it('does not offer a link when the dictionary has no such headword', () => {
+      el.analyses = [makeMorphAnalysis({ lemma: 'λυτρωτέος', headword: null })];
+      expect(el.shadowRoot!.querySelector('.lemma-button')).toBeNull();
+      const heading = el.shadowRoot!.querySelector('.lemma-heading')!;
+      expect(heading.textContent).toContain('λυτρωτέος');
+      expect(heading.textContent).toContain('Not in this dictionary');
     });
   });
 });
