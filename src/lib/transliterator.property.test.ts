@@ -1,7 +1,7 @@
 // Feature: diogenes, Property 5: Transliteration Search Equivalence
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { toGreek, normalizeGreek } from './transliterator';
+import { toGreek, normalizeForm, normalizeGreek } from './transliterator';
 
 /**
  * Validates: Requirements 2.2
@@ -114,5 +114,16 @@ describe('Transliterator Property Tests', () => {
       }),
       { numRuns: 100 }
     );
+  });
+});
+
+describe('normalizeForm', () => {
+  it('should ignore accents, capitals and hyphens, and write elision marks one way', () => {
+    const letters = fc.array(fc.constantFrom(...'αβγδεζηθικλμνξοπρστυφχψω'), { minLength: 1, maxLength: 10 });
+    const extras = fc.array(fc.constantFrom('', '\u0301', '\u0342', '\u0313', '\u0345', '\u0304', '-'), { minLength: 10, maxLength: 10 });
+    fc.assert(fc.property(letters, extras, fc.boolean(), fc.constantFrom('', '’', "'", '᾽', 'ʼ'), (chars, marks, upper, end) => {
+      const written = chars.map((char, i) => (upper ? char.toUpperCase() : char) + marks[i]).join('').normalize('NFC') + end;
+      expect(normalizeForm(written)).toBe(chars.join('') + (end ? '’' : ''));
+    }));
   });
 });

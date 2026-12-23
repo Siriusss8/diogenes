@@ -447,3 +447,14 @@ describe('DictEntry save button name', () => {
     expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('DictEntry without numbered senses', () => {
+  it('should show the text with its citation, and no empty label', () => {
+    const el = getComponent();
+    el.entry = createEntry({ senses: [{ level: 0, label: '', definition: 'φανεράν, ‹Hsch.›', subsenses: [], citations: [] }] });
+    const sense = el.shadowRoot!.querySelector('.sense-level-0')!;
+    expect(sense.textContent!.trim()).toBe('φανεράν, Hsch.');
+    expect(sense.querySelector('.inline-cit')).not.toBeNull();
+    expect(sense.querySelector('.sense-label')).toBeNull();
+  });
+});

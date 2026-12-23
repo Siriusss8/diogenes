@@ -24,8 +24,6 @@ describe('db-schema', () => {
     it('should contain all required index creation statements', () => {
       const sql = SCHEMA_STATEMENTS.join('\n');
 
-      expect(sql).toContain('CREATE INDEX idx_morph_form ON morphology(form_normalized)');
-      expect(sql).toContain('CREATE INDEX idx_morph_lemma ON morphology(lemma)');
       expect(sql).toContain('CREATE INDEX idx_entries_prefix ON entries(lemma_normalized)');
     });
 
@@ -51,12 +49,10 @@ describe('db-schema', () => {
     it('should define morphology table with correct columns', () => {
       const morphStmt = SCHEMA_STATEMENTS.find(s => s.includes('CREATE TABLE morphology'));
       expect(morphStmt).toBeDefined();
-      expect(morphStmt).toContain('id INTEGER PRIMARY KEY');
-      expect(morphStmt).toContain('form TEXT NOT NULL');
       expect(morphStmt).toContain('form_normalized TEXT NOT NULL');
       expect(morphStmt).toContain('lemma TEXT NOT NULL');
-      expect(morphStmt).toContain('part_of_speech TEXT NOT NULL');
-      expect(morphStmt).toContain('parse_code TEXT NOT NULL');
+      expect(morphStmt).toContain('tags TEXT NOT NULL');
+      expect(morphStmt).toContain('PRIMARY KEY (form_normalized, lemma)');
     });
 
     it('should define history table with correct columns', () => {
@@ -117,13 +113,6 @@ describe('db-schema', () => {
       createSchema(mockDb);
 
       // Tables should come before indexes
-      const morphTableIdx = executedStatements.findIndex(s => s.includes('CREATE TABLE morphology'));
-      const morphFormIndexIdx = executedStatements.findIndex(s => s.includes('idx_morph_form'));
-      const morphLemmaIndexIdx = executedStatements.findIndex(s => s.includes('idx_morph_lemma'));
-
-      expect(morphTableIdx).toBeLessThan(morphFormIndexIdx);
-      expect(morphTableIdx).toBeLessThan(morphLemmaIndexIdx);
-
       const entriesTableIdx = executedStatements.findIndex(s => s.includes('CREATE TABLE entries'));
       const entriesPrefixIdx = executedStatements.findIndex(s => s.includes('idx_entries_prefix'));
 

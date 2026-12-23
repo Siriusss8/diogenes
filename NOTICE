@@ -57,6 +57,8 @@ dictionary entry for quick reference.
 Source: Morphological analysis engine and inflection data
 Provider: Perseus Digital Library, Tufts University
 URL: https://github.com/PerseusDL/morpheus
+Downloaded from: https://github.com/gcelano/LemmatizedAncientGreekXML
+(Greek Morpheus in XML, prepared by Giuseppe G. A. Celano)
 License: GNU General Public License v2.0 (GPL-2.0)
 License URL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 

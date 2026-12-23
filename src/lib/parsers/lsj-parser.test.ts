@@ -223,6 +223,53 @@ describe('parseEntry', () => {
   });
 });
 
+describe('entries that would otherwise show nothing', () => {
+  const parse = (content: string) => parseEntry(`<entryFree>${content}</entryFree>`, 1)!;
+  const text = (content: string) => parse(content).senses.map(s => s.definition);
+
+  it('shows the text of an entry without senses, as one unnumbered sense', () => {
+    const entry = parse('<orth>ἀναχειοῖ:</orth> <foreign>οἰκειοῦται,</foreign> <bibl> <author>Hsch.</author> </bibl> ');
+    expect(entry.senses).toEqual([
+      { level: 0, label: '', definition: 'οἰκειοῦται, ‹Hsch.›', subsenses: [], citations: [] },
+    ]);
+  });
+
+  it('keeps the opening gender and endings as grammar, and the rest in order', () => {
+    const entry = parse('<orth>ζετραία</orth>,<gen>ἡ</gen>, Thracian for<foreign>χύτρα</foreign>,<bibl> <author>Poll.</author> <biblScope>10.95</biblScope> </bibl>.');
+    expect(entry.grammar).toBe('ἡ');
+    expect(entry.senses[0].definition).toBe('Thracian for χύτρα, ‹Poll. 10.95›.');
+  });
+
+  it('leaves dialects and later genders where they belong in the text', () => {
+    const entry = parse('<orth>χορᾱγέτας</orth>,<itype>α</itype>,<gen>ὁ</gen>,<gramGrp> <gram type="dialect">Dor.</gram> </gramGrp>for<foreign>χορηγέτης.</foreign>');
+    expect(entry.grammar).toBe('α, ὁ');
+    expect(entry.senses[0].definition).toBe('Dor. for χορηγέτης.');
+    expect(text('<orth>χειρό-βλημα</orth>,<gen>τό</gen>, and<orth>χειρό-βλητον</orth>,<gen>τό</gen>, glossed by<foreign>δράγματα</foreign>'))
+      .toEqual(['and χειρό-βλητον, τό, glossed by δράγματα']);
+  });
+
+  it('spaces words, brackets and hyphens as printed', () => {
+    expect(text('<orth>μεγᾰλουργέω</orth>,<orth>μεγᾰλο-γής</orth>,<abbr>v.</abbr> <itype>μεγαλοεργ</itype>-.')).toEqual(['μεγᾰλο-γής, v. μεγαλοεργ-.']);
+    expect(text('<orth>τ</orth>(Fort.<foreign>τεσσίχον</foreign>: cf.<foreign>-θύμησαν</foreign>codd.)<date>(v B.C.)</date>'))
+      .toEqual(['(Fort. τεσσίχον: cf. -θύμησαν codd.) (v B.C.)']);
+  });
+
+  it('shows an entry whose only sense is a quotation', () => {
+    const entry = parse('<orth>ἀποδεκᾰτίζω</orth>,<abbr>=</abbr>sq.,<sense n="A" level="1"> <cit> <quote>δεκάτην</quote> <bibl> <author>LXX</author> <title>To.</title> <biblScope>1.7</biblScope> </bibl> </cit>.</sense>');
+    expect(entry.senses).toHaveLength(1);
+    expect(entry.senses[0].definition).toBe('= sq., δεκάτην ‹LXX To. 1.7›.');
+  });
+
+  it('leaves entries that already show something alone', () => {
+    const entry = parse('<orth>λόγος</orth>, verbal noun<sense n="A" level="1"><tr>word</tr></sense>');
+    expect(entry.senses.map(s => [s.level, s.label, s.definition])).toEqual([[1, 'A', 'word']]);
+  });
+
+  it('adds nothing when the source has no text', () => {
+    expect(parse('<orth>λόγος</orth>, .').senses).toEqual([]);
+  });
+});
+
 describe('parseLSJ', () => {
   it('parses a document with multiple entries', () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>

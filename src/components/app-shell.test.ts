@@ -5,7 +5,8 @@ import type { SearchEngine, SearchOutcome } from '@/lib/search-engine';
 import type { SearchBar } from './search-bar';
 import type { SearchResults } from './search-results';
 import type { DictEntry } from './dict-entry';
-import type { DictionaryEntry } from '@/types/index';
+import type { MorphResults } from './morph-results';
+import type { DictionaryEntry, MorphAnalysis } from '@/types/index';
 
 function createMockSearchEngine(overrides: Partial<SearchEngine> = {}): SearchEngine {
   return {
@@ -779,5 +780,132 @@ describe('AppShell Greek keyboard', () => {
     toggle.click();
     expect(section.classList.contains('hidden')).toBe(true);
     expect(keys.classList.contains('hidden')).toBe(false);
+  });
+});
+
+describe('AppShell inflected forms', () => {
+  const logos = createMockEntry();
+  const lego = createMockEntry({ id: 2, lemma: 'λέγω', lemmaNormalized: 'λεγω' });
+  const legeon = createMockEntry({ id: 3, lemma: 'λεγεών', lemmaNormalized: 'λεγεων' });
+  const theos = createMockEntry({ id: 4, lemma: 'θεός', lemmaNormalized: 'θεοσ' });
+  const theo = createMockEntry({ id: 5, lemma: 'θέω', lemmaNormalized: 'θεω' });
+  const dictionary = [logos, lego, legeon, theos, theo];
+
+  const formOf = (form: string, lemma: string, headword: string | null = lemma): MorphAnalysis =>
+    ({ form, lemma, headword, partOfSpeech: 'noun', parsing: {} });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  async function search(query: string, entries: DictionaryEntry[], analyses: MorphAnalysis[], suggestions: string[] = []) {
+    const el = getComponent();
+    el.searchEngine = createMockSearchEngine({
+      search: vi.fn().mockResolvedValue({ entries, suggestions }),
+      analyzeMorphology: vi.fn().mockResolvedValue(analyses),
+      // The worker sends a new copy each time
+      lookupLemma: vi.fn(async (lemma: string) => structuredClone(dictionary.find(entry => entry.lemma === lemma) ?? null)),
+    });
+    const root = el.shadowRoot!;
+    root.querySelector('search-bar')!.dispatchEvent(new CustomEvent('search-submit', { detail: { query } }));
+    await flushPromises();
+    const morph = root.querySelector('morph-results') as MorphResults;
+    return {
+      root,
+      morph,
+      lemmas: () => (morph.classList.contains('hidden') ? [] : morph.analyses.map(a => a.lemma)),
+      entry: root.querySelector('dict-entry') as DictEntry,
+      results: root.querySelector('search-results') as SearchResults,
+    };
+  }
+
+  it('should open the headword and list it as the result', async () => {
+    const { lemmas, entry, results, root } = await search('λόγων', [], [formOf('λόγων', 'λόγος')], ['λογάς']);
+    expect(lemmas()).toEqual(['λόγος']);
+    expect(entry.entry).toEqual(logos);
+    expect(results.results).toEqual([logos]);
+    expect(results.suggestions).toEqual([]);
+    expect(results.shadowRoot!.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
+    expect(root.getElementById('results-count')!.textContent).toBe('1');
+  });
+
+  it('should put the headword before words that merely start the same', async () => {
+    const { lemmas, entry, results } = await search('λέγε', [legeon], [formOf('λέγε', 'λέγω')]);
+    expect(lemmas()).toEqual(['λέγω']);
+    expect(entry.entry).toEqual(lego);
+    expect(results.results).toEqual([lego, legeon]);
+  });
+
+  it('should let the user choose between several headwords, and keep the analysis when they do', async () => {
+    const { lemmas, morph, entry, results } = await search('θεοί', [], [formOf('θεοί', 'θεός'), formOf('θεοί', 'θέω')]);
+    expect(entry.entry).toBeNull();
+    expect(results.results).toEqual([theos, theo]);
+    morph.dispatchEvent(new CustomEvent('lookup-lemma', { detail: { lemma: 'θέω' } }));
+    await flushPromises();
+    expect(entry.entry).toEqual(theo);
+    expect(lemmas()).toEqual(['θεός', 'θέω']);
+    expect(results.shadowRoot!.querySelector('[aria-selected="true"]')!.textContent).toContain('θέω');
+  });
+
+  it('should drop the analysis when the next search is for the headword itself', async () => {
+    const { root, lemmas, entry } = await search('λόγων', [], [formOf('λόγων', 'λόγος')]);
+    (root.host as AppShell).searchEngine = createMockSearchEngine({
+      search: vi.fn().mockResolvedValue({ entries: [logos], suggestions: [] }),
+    });
+    root.querySelector('search-bar')!.dispatchEvent(new CustomEvent('search-submit', { detail: { query: 'λόγος' } }));
+    await flushPromises();
+    expect(entry.entry).toEqual(logos);
+    expect(lemmas()).toEqual([]);
+  });
+
+  it('should hide the analysis when an unrelated entry is opened', async () => {
+    const { lemmas, results } = await search('λέγε', [legeon], [formOf('λέγε', 'λέγω')]);
+    results.dispatchEvent(new CustomEvent('entry-select', { detail: { entry: legeon } }));
+    expect(lemmas()).toEqual([]);
+  });
+
+  it.each(['λόγος', 'logos'])('should not analyse the headword itself, typed as %s', async (query) => {
+    const { lemmas, entry } = await search(query, [logos], [formOf('λόγος', 'λόγος')]);
+    expect(lemmas()).toEqual([]);
+    expect(entry.entry).toEqual(logos);
+  });
+
+  it('should open a headword and still mention what else it could be', async () => {
+    const { lemmas, entry, results } = await search('λόγος', [logos], [formOf('λόγος', 'λόγος'), formOf('λόγος', 'λέγω')]);
+    expect(entry.entry).toEqual(logos);
+    expect(lemmas()).toEqual(['λέγω']);
+    expect(results.results).toEqual([logos, lego]);
+  });
+
+  it('should keep suggestions when the headword is not in the dictionary', async () => {
+    const { lemmas, results } = await search('λυτρωτέοι', [], [formOf('λυτρωτέοι', 'λυτρωτέος', null)], ['λυτρωτής']);
+    expect(lemmas()).toEqual(['λυτρωτέος']);
+    expect(results.suggestions).toEqual(['λυτρωτής']);
+  });
+
+  it('should still show results when the analysis fails', async () => {
+    const el = getComponent();
+    el.searchEngine = createMockSearchEngine({
+      search: vi.fn().mockResolvedValue({ entries: [logos], suggestions: [] }),
+      analyzeMorphology: vi.fn().mockRejectedValue(new Error('no table')),
+    });
+    el.shadowRoot!.querySelector('search-bar')!.dispatchEvent(new CustomEvent('search-submit', { detail: { query: 'λόγος' } }));
+    await flushPromises();
+    expect((el.shadowRoot!.querySelector('search-results') as SearchResults).results).toEqual([logos]);
+  });
+});
+
+describe('AppShell notice', () => {
+  it('should show while there is something to say, and hide its changing progress from screen readers', () => {
+    document.body.innerHTML = '';
+    const el = getComponent();
+    const notice = el.shadowRoot!.querySelector('.notice') as HTMLElement;
+    expect(notice.hidden).toBe(true);
+    el.showNotice('Adding word forms', '40%');
+    expect(notice.hidden).toBe(false);
+    expect(notice.querySelector('[role="status"]')!.textContent).toBe('Adding word forms');
+    expect(notice.querySelector('[aria-hidden="true"]')!.textContent).toBe('40%');
+    el.showNotice('');
+    expect(notice.hidden).toBe(true);
   });
 });

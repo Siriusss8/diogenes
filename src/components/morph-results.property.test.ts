@@ -54,6 +54,7 @@ function morphAnalysisWithLemma(lemma: string): fc.Arbitrary<MorphAnalysis> {
   return fc.record({
     form: greekStringArb,
     lemma: fc.constant(lemma),
+    headword: fc.constant(lemma),
     partOfSpeech: partOfSpeechArb,
     parsing: morphParsingArb,
   });

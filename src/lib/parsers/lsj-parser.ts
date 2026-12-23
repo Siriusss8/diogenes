@@ -70,7 +70,18 @@ function extractEntry(entryFree: Element, id: number): DictionaryEntry | null {
   const source = 'lsj';
 
   // Extract grammatical info that appears between <orth> and the first <sense>
-  const grammar = extractGrammar(entryFree);
+  let grammar = extractGrammar(entryFree);
+
+  // Many short entries keep their text outside any <sense>, or have only a
+  // quotation. Show the whole text rather than nothing.
+  if (!senses.some(hasContent)) {
+    const plain = extractPlainEntry(entryFree);
+    senses.length = 0;
+    if (plain.text) {
+      grammar = plain.grammar;
+      senses.push({ level: UNNUMBERED, label: '', definition: plain.text, subsenses: [], citations: [] });
+    }
+  }
 
   return {
     id,
@@ -82,6 +93,51 @@ function extractEntry(entryFree: Element, id: number): DictionaryEntry | null {
     citations,
     crossRefs,
     source,
+  };
+}
+
+/** Level of a sense that holds the text of an entry without numbered senses. */
+const UNNUMBERED = 0;
+
+function hasContent(sense: Sense): boolean {
+  return Boolean(sense.definition) || sense.citations.length > 0 || sense.subsenses.some(hasContent);
+}
+
+/**
+ * Read an entry as running text, in document order. The gender and endings that
+ * open it become its grammar, as they do for other entries.
+ */
+function extractPlainEntry(entryFree: Element): { grammar: string | null; text: string } {
+  const nodes = Array.from(entryFree.childNodes);
+  const rest = nodes.slice(nodes.indexOf(entryFree.querySelector(':scope > orth')!) + 1);
+
+  const grammar: string[] = [];
+  while (rest.length > 0) {
+    const text = rest[0].textContent?.trim() ?? '';
+    if (/^(gen|itype)$/.test(rest[0].nodeName)) grammar.push(text);
+    else if (!/^[\s,]*$/.test(text)) break;
+    rest.shift();
+  }
+
+  const parts: string[] = [];
+  const collect = (node: Node) => {
+    const text = node.textContent?.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    if (node.nodeName === 'bibl') parts.push(`\u2039${text}\u203A`);
+    else if (node.nodeType === 3 /* TEXT_NODE */) parts.push(text);
+    else node.childNodes.forEach(collect);
+  };
+  rest.forEach(collect);
+
+  // The source often has no space between an element and the text around it
+  const text = parts.reduce((joined, part) => {
+    const attached = /^[,.;:·!?)\]]|^-(?!\p{L})/u.test(part) || /[([]$/.test(joined);
+    return joined + (attached ? '' : ' ') + part;
+  }, '');
+
+  return {
+    grammar: grammar.join(', ') || null,
+    text: text.replace(/^[\s,;:.]+/, '').replace(/[\s,;:]+$/, ''),
   };
 }
 

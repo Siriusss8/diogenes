@@ -40,11 +40,9 @@ function makeShortDef(lemma: string, shortDef: string): ShortDefEntry {
 
 function makeMorphRow(form: string, lemma: string): MorphRow {
   return {
-    form,
     formNormalized: form,
     lemma,
-    partOfSpeech: 'noun',
-    parseCode: 'nom sg masc',
+    tags: 'n-s---mn-',
   };
 }
 
@@ -110,10 +108,7 @@ describe('bulkInsert', () => {
 
     const morphInsert = runCalls[0];
     expect(morphInsert.args[0]).toContain('INSERT INTO morphology');
-    expect((morphInsert.args[1] as unknown[])[0]).toBe('λόγων');
-    expect((morphInsert.args[1] as unknown[])[2]).toBe('λόγος');
-    expect((morphInsert.args[1] as unknown[])[3]).toBe('noun');
-    expect((morphInsert.args[1] as unknown[])[4]).toBe('nom sg masc');
+    expect(morphInsert.args[1]).toEqual(['λόγων', 'λόγος', 'n-s---mn-']);
   });
 
   it('uses transactions for batch inserts', () => {

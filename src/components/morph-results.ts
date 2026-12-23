@@ -52,6 +52,7 @@ export class MorphResults extends HTMLElement {
     this._shadow.innerHTML = `
       <style>${MorphResults.styles}</style>
       <div class="morph-results" role="region" aria-label="Morphological analysis results">
+        <p class="caption"><span lang="grc">${this.escapeHtml(this._analyses[0].form)}</span> ${grouped.size > 1 ? 'could be' : 'is'} a form of</p>
         ${Array.from(grouped.entries()).map(([lemma, analyses], index) =>
           this.renderLemmaGroup(lemma, analyses, index)
         ).join('')}
@@ -75,12 +76,16 @@ export class MorphResults extends HTMLElement {
   }
 
   private renderLemmaGroup(lemma: string, analyses: MorphAnalysis[], index: number): string {
+    const { headword } = analyses[0];
+    const heading = headword === null
+      ? `<span lang="grc">${this.escapeHtml(lemma)}</span> <span class="missing">Not in this dictionary</span>`
+      : `<button class="lemma-button" data-lemma="${this.escapeAttr(headword)}" lang="grc" type="button" aria-label="Look up ${this.escapeAttr(lemma)}">
+            ${this.escapeHtml(lemma)}
+          </button>`;
     return `
       <section class="lemma-group" aria-labelledby="lemma-heading-${index}">
         <h3 id="lemma-heading-${index}" class="lemma-heading">
-          <button class="lemma-button" data-lemma="${this.escapeAttr(lemma)}" lang="grc" type="button" aria-label="Look up ${this.escapeAttr(lemma)}">
-            ${this.escapeHtml(lemma)}
-          </button>
+          ${heading}
         </h3>
         <ul class="analyses-list" aria-label="Parsings for ${this.escapeAttr(lemma)}">
           ${analyses.map(a => this.renderAnalysis(a)).join('')}
@@ -158,6 +163,10 @@ export class MorphResults extends HTMLElement {
       padding: var(--space-4, 1rem);
     }
 
+    .morph-results .missing {
+      font-family: var(--font-ui, system-ui, sans-serif);
+    }
+
     .morph-results.empty {
       text-align: center;
       padding: var(--space-8, 2rem) var(--space-4, 1rem);
@@ -167,6 +176,23 @@ export class MorphResults extends HTMLElement {
       color: var(--color-text-muted, #6c757d);
       font-size: var(--text-lg, 1.125rem);
       margin: 0;
+    }
+
+    .caption {
+      color: var(--color-text-secondary, #495057);
+      font-size: var(--text-sm, 0.875rem);
+      margin: 0 0 var(--space-2, 0.5rem) 0;
+    }
+
+    .caption [lang="grc"] {
+      font-family: var(--font-greek, 'Noto Serif', serif);
+      color: var(--color-text, #212529);
+    }
+
+    .missing {
+      font-size: var(--text-sm, 0.875rem);
+      font-weight: 400;
+      color: var(--color-text-muted, #6c757d);
     }
 
     .lemma-group {
@@ -183,6 +209,7 @@ export class MorphResults extends HTMLElement {
 
     .lemma-heading {
       margin: 0 0 var(--space-2, 0.5rem) 0;
+      font-family: var(--font-greek, 'Noto Serif', serif);
       font-size: var(--text-xl, 1.25rem);
     }
 

@@ -9,9 +9,11 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 import type { WorkerRequest, WorkerResponse } from '@/types/worker-messages';
-import type { DbStatus, DictionaryEntry, MorphAnalysis, MorphParsing, Sense, Citation } from '@/types/index';
-import { createSchema } from '@/lib/db-schema';
-import { isGreekScript, toGreek, normalizeGreek } from '@/lib/transliterator';
+import type { DbStatus, DictionaryEntry, MorphAnalysis, Sense, Citation } from '@/types/index';
+import { createSchema, upgradeSchema, resetMorphology, INSERT_MORPHOLOGY } from '@/lib/db-schema';
+import { describeTags } from '@/lib/morph-tags';
+import type { MorphRow } from '@/lib/parsers/morpheus-parser';
+import { isGreekScript, toGreek, normalizeForm, normalizeGreek } from '@/lib/transliterator';
 
 let db: Database | null = null;
 let isReady = false;
@@ -54,6 +56,8 @@ async function initDatabase(): Promise<void> {
 
     if (!hasMetadata) {
       createSchema(db);
+    } else {
+      upgradeSchema(db);
     }
 
     isReady = true;
@@ -122,95 +126,58 @@ function normalizeQuery(query: string): string {
 }
 
 /**
- * Parse a Morpheus parse_code string into a structured MorphParsing object.
- *
- * Parse codes are space-separated tokens like "gen pl masc/fem" or
- * "imperf ind act 1st/3rd pl". Slash-separated alternatives (e.g., "masc/fem")
- * are joined as-is.
- *
- * Token categories:
- * - Case: nom, gen, dat, acc, voc
- * - Number: sg, pl, dual
- * - Gender: masc, fem, neut, masc/fem, masc/neut, etc.
- * - Tense: pres, imperf, fut, aor, perf, plup, futperf
- * - Mood: ind, subj, opt, imp, inf, part
- * - Voice: act, mid, pass, mp
- * - Person: 1st, 2nd, 3rd, 1st/3rd
- * - Degree: comp, superl
+ * Find the dictionary's own spelling of a Morpheus headword. The dictionary
+ * often adds hyphens and vowel lengths (λόγ-ιος, πᾰχύς) and sometimes differs
+ * in accent or in capitalising the word.
  */
-export function parseParseCode(code: string): MorphParsing {
-  const parsing: MorphParsing = {};
-  if (!code || code.trim().length === 0) return parsing;
+function findHeadword(lemma: string): string | null {
+  const letters = normalizeGreek(lemma);
+  const first = letters.charAt(0);
+  const otherCase = (first === first.toLowerCase() ? first.toUpperCase() : first.toLowerCase()) + letters.slice(1);
+  const rows = db!.exec(
+    `SELECT DISTINCT lemma FROM entries WHERE lemma_normalized IN (?, ?)`,
+    { bind: [letters, otherCase], returnValue: 'resultRows', rowMode: 'object' }
+  ) as Record<string, unknown>[];
+  const spellings = rows.map(row => row.lemma as string);
 
-  const tokens = code.trim().split(/\s+/);
+  const withoutHyphens = (text: string) => text.replace(/-/g, '').normalize('NFC');
+  const withoutLengths = (text: string) =>
+    withoutHyphens(text).normalize('NFD').replace(/[\u0304\u0306]/g, '');
 
-  const CASES = new Set(['nom', 'gen', 'dat', 'acc', 'voc']);
-  const NUMBERS = new Set(['sg', 'pl', 'dual']);
-  const GENDERS = new Set(['masc', 'fem', 'neut']);
-  const TENSES = new Set(['pres', 'imperf', 'fut', 'aor', 'perf', 'plup', 'futperf']);
-  const MOODS = new Set(['ind', 'subj', 'opt', 'imp', 'inf', 'part']);
-  const VOICES = new Set(['act', 'mid', 'pass', 'mp']);
-  const PERSONS = new Set(['1st', '2nd', '3rd']);
-  const DEGREES = new Set(['comp', 'superl']);
-
-  for (const token of tokens) {
-    // Handle slash-separated alternatives (e.g., "masc/fem", "1st/3rd")
-    const parts = token.split('/');
-    const firstPart = parts[0];
-
-    if (CASES.has(firstPart)) {
-      parsing.case = token;
-    } else if (NUMBERS.has(firstPart)) {
-      parsing.number = token;
-    } else if (GENDERS.has(firstPart)) {
-      parsing.gender = token;
-    } else if (TENSES.has(firstPart)) {
-      parsing.tense = token;
-    } else if (MOODS.has(firstPart)) {
-      parsing.mood = token;
-    } else if (VOICES.has(firstPart)) {
-      parsing.voice = token;
-    } else if (PERSONS.has(firstPart)) {
-      parsing.person = token;
-    } else if (DEGREES.has(firstPart)) {
-      parsing.degree = token;
-    }
-  }
-
-  return parsing;
+  return spellings.find(spelling => spelling === lemma)
+    ?? spellings.find(spelling => withoutHyphens(spelling) === withoutHyphens(lemma))
+    ?? spellings.find(spelling => withoutLengths(spelling) === withoutLengths(lemma))
+    ?? spellings[0]
+    ?? null;
 }
 
 /**
- * Handle 'morphology' request — look up inflected form in morphology table.
- * Normalizes the input (strips diacritics, transliterates Latin if needed),
- * queries the morphology table, and returns MorphAnalysis results.
+ * Handle 'morphology' request — find the headwords an inflected form can
+ * belong to, those with a dictionary entry first.
  */
 function handleMorphology(id: string, form: string): WorkerResponse {
   const trimmed = form.trim();
-  if (trimmed.length === 0) {
+  const greek = isGreekScript(trimmed) ? trimmed : toGreek(trimmed);
+  const normalized = normalizeForm(greek);
+  if (normalized.length === 0) {
     return { id, type: 'morphology', analyses: [] };
   }
 
-  // Normalize: transliterate Latin to Greek if needed, then strip diacritics
-  const greek = isGreekScript(trimmed) ? trimmed : toGreek(trimmed);
-  const normalized = normalizeGreek(greek);
-
   try {
-    const rows = db!.exec(
-      `SELECT form, lemma, part_of_speech, parse_code FROM morphology WHERE form_normalized = ?`,
-      { bind: [normalized], returnValue: 'resultRows', rowMode: 'object' }
+    const find = (formNormalized: string) => db!.exec(
+      `SELECT lemma, tags FROM morphology WHERE form_normalized = ?`,
+      { bind: [formNormalized], returnValue: 'resultRows', rowMode: 'object' }
     ) as Record<string, unknown>[];
+    let rows = find(normalized);
+    // An elided form may be typed without its mark
+    if (rows.length === 0) rows = find(`${normalized}’`);
 
-    if (!rows || rows.length === 0) {
-      return { id, type: 'morphology', analyses: [] };
-    }
-
-    const analyses: MorphAnalysis[] = rows.map(row => ({
-      form: row.form as string,
-      lemma: row.lemma as string,
-      partOfSpeech: row.part_of_speech as string,
-      parsing: parseParseCode(row.parse_code as string),
-    }));
+    const analyses: MorphAnalysis[] = rows.flatMap(row => {
+      const lemma = row.lemma as string;
+      const headword = findHeadword(lemma);
+      return describeTags(row.tags as string).map(description => ({ form: greek, lemma, headword, ...description }));
+    });
+    analyses.sort((a, b) => Number(a.headword === null) - Number(b.headword === null));
 
     return { id, type: 'morphology', analyses };
   } catch (err) {
@@ -351,27 +318,32 @@ function handleSearch(id: string, query: string, limit?: number): WorkerResponse
   }
 }
 
+/** Find an entry by its letters, which are indexed, and then its exact spelling. */
+export const FIND_ENTRY = `SELECT id, lemma, lemma_normalized, short_def, content, source
+       FROM entries
+       WHERE lemma_normalized = ? AND lemma = ?
+       LIMIT 1`;
+
 /**
  * Handle 'lookup' request — exact lemma match.
  */
 function handleLookup(id: string, lemma: string): WorkerResponse {
   try {
     // Try exact lemma match first
+    const normalized = normalizeGreek(lemma).replace(/-/g, '');
     let rows = db!.exec(
-      `SELECT id, lemma, lemma_normalized, short_def, content, source
-       FROM entries
-       WHERE lemma = ?
-       LIMIT 1`,
-      { bind: [lemma], returnValue: 'resultRows', rowMode: 'object' }
+      FIND_ENTRY,
+      { bind: [normalized, lemma], returnValue: 'resultRows', rowMode: 'object' }
     ) as Record<string, unknown>[];
 
-    // If not found, try normalized match (strips diacritics + ignores hyphens)
-    if (!rows || rows.length === 0) {
-      const normalized = normalizeGreek(lemma).replace(/-/g, '');
+    // If not found, try the same letters with any accents. Early databases kept
+    // hyphens in this column, which only a slower full scan can see past.
+    for (const letters of ['lemma_normalized', "REPLACE(lemma_normalized, '-', '')"]) {
+      if (rows && rows.length > 0) break;
       rows = db!.exec(
         `SELECT id, lemma, lemma_normalized, short_def, content, source
          FROM entries
-         WHERE REPLACE(lemma_normalized, '-', '') = ?
+         WHERE ${letters} = ?
          LIMIT 1`,
         { bind: [normalized], returnValue: 'resultRows', rowMode: 'object' }
       ) as Record<string, unknown>[];
@@ -457,13 +429,8 @@ function handleStatus(id: string): WorkerResponse {
           status.entryCount = db.selectValue("SELECT count(*) FROM entries") as number ?? 0;
         }
 
-        // Get morphology count if morphology table exists
-        const hasMorph = (db.selectValue(
-          "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='morphology'"
-        ) as number) > 0;
-        if (hasMorph) {
-          status.morphCount = db.selectValue("SELECT count(*) FROM morphology") as number ?? 0;
-        }
+        // Stored when an import finishes, so a partial one counts as none
+        status.morphCount = Number(db.selectValue("SELECT value FROM metadata WHERE key='morph_count'") ?? 0);
       }
     } catch (err) {
       // Tables don't exist yet — setup is required
@@ -632,26 +599,34 @@ function handleSetupInsertEntries(
 }
 
 /**
- * Handle 'setup.insertMorphology' request — bulk insert morphology rows.
+ * Handle 'setup.beginMorphology' request — clear the way for an import.
  */
-function handleSetupInsertMorphology(
-  id: string,
-  rows: Array<{form: string; formNormalized: string; lemma: string; partOfSpeech: string; parseCode: string}>,
-): WorkerResponse {
+function handleSetupBeginMorphology(id: string): WorkerResponse {
   try {
-    db!.exec('BEGIN TRANSACTION');
-
-    for (const row of rows) {
-      db!.exec(
-        'INSERT INTO morphology (form, form_normalized, lemma, part_of_speech, parse_code) VALUES (?, ?, ?, ?, ?)',
-        { bind: [row.form, row.formNormalized, row.lemma, row.partOfSpeech, row.parseCode] }
-      );
-    }
-
-    db!.exec('COMMIT');
+    db!.transaction(resetMorphology);
     return { id, type: 'setup.done' };
   } catch (err) {
-    try { db!.exec('ROLLBACK'); } catch { /* ignore rollback errors */ }
+    return { id, type: 'error', message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Handle 'setup.insertMorphology' request — bulk insert morphology rows.
+ */
+function handleSetupInsertMorphology(id: string, rows: MorphRow[]): WorkerResponse {
+  try {
+    db!.transaction(db => {
+      const insert = db.prepare(INSERT_MORPHOLOGY);
+      try {
+        for (const row of rows) {
+          insert.bind([row.formNormalized, row.lemma, row.tags]).stepReset();
+        }
+      } finally {
+        insert.finalize();
+      }
+    });
+    return { id, type: 'setup.done' };
+  } catch (err) {
     return { id, type: 'error', message: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -719,6 +694,9 @@ function handleMessage(request: WorkerRequest): WorkerResponse {
 
     case 'setup.insertEntries':
       return handleSetupInsertEntries(request.id, request.entries);
+
+    case 'setup.beginMorphology':
+      return handleSetupBeginMorphology(request.id);
 
     case 'setup.insertMorphology':
       return handleSetupInsertMorphology(request.id, request.rows);

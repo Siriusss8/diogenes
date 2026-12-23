@@ -97,7 +97,7 @@ Browser (Main Thread)          Web Worker
 
 ## How It Works
 
-1. **Setup phase** (one-time): Downloads LSJ XML (27 files from Perseus Digital Library) and short definitions (helmadik/shortdefs), parses them, and bulk-inserts into SQLite via the worker.
+1. **Setup phase** (one-time): Downloads LSJ XML (27 files from Perseus Digital Library) and short definitions (helmadik/shortdefs), parses them, and bulk-inserts into SQLite via the worker. It then adds the Morpheus word forms, which lead from an inflected form to its headword. A dictionary that was set up without them gets them in the background the next time it is opened online.
 
 2. **Runtime**: All queries go through `postMessage` to the Web Worker, which runs SQL against the local database. Results come back in <100ms.
 
@@ -125,12 +125,14 @@ src/
 │   ├── db-builder.ts       # Setup pipeline orchestrator
 │   ├── db-inserter.ts      # Bulk insert logic
 │   ├── download-manager.ts # Streaming downloads with progress
+│   ├── word-forms.ts       # Morpheus download and import
+│   ├── morph-tags.ts       # Morpheus tags → words
 │   ├── theme-manager.ts    # Light/dark theme persistence
 │   ├── update-manager.ts   # Incremental database updates
 │   └── parsers/
 │       ├── lsj-parser.ts       # TEI XML → DictionaryEntry
 │       ├── shortdefs-parser.ts  # TSV → {lemma, shortDef}
-│       └── morpheus-parser.ts   # TSV → morphology rows
+│       └── morpheus-parser.ts   # Morpheus XML → morphology rows
 ├── workers/
 │   └── db-worker.ts        # SQLite WASM worker (OPFS)
 ├── styles/
@@ -148,7 +150,7 @@ src/
 |--------|---------|-------------|
 | [Perseus LSJ](https://github.com/gcelano/LSJ_GreekUnicode) | CC-BY-SA 3.0 | Full Liddell-Scott-Jones Greek-English Lexicon |
 | [helmadik/shortdefs](https://github.com/helmadik/shortdefs) | Public Domain | Concise English glosses for Greek headwords |
-| [Morpheus](https://github.com/PerseusDL/morpheus) | GPL 2.0 | Morphological analysis data |
+| [Morpheus](https://github.com/PerseusDL/morpheus), as [XML by G. Celano](https://github.com/gcelano/LemmatizedAncientGreekXML/tree/master/Morpheus) | GPL 2.0 | Morphological analysis data |
 
 See the [NOTICE](./NOTICE) file for full licensing details.
 
