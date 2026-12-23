@@ -1,4 +1,5 @@
 import type { BookmarkItem } from '@/types/index';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<bookmarks-panel>` Web Component
@@ -147,7 +148,7 @@ export class BookmarksPanel extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
@@ -217,6 +218,9 @@ export class BookmarksPanel extends HTMLElement {
     .bookmark-button:hover,
     .bookmark-button:focus-visible {
       background: var(--color-surface-hover, #f1f3f5);
+    }
+
+    .bookmark-button:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: -2px;
     }
@@ -249,6 +253,9 @@ export class BookmarksPanel extends HTMLElement {
     .remove-button:focus-visible {
       background: var(--color-bg-tertiary, #e9ecef);
       color: var(--color-error, #c92a2a);
+    }
+
+    .remove-button:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: -2px;
     }

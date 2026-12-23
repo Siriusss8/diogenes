@@ -1,4 +1,5 @@
 import type { MorphAnalysis } from '@/types/index';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<morph-results>` Web Component
@@ -145,7 +146,7 @@ export class MorphResults extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);

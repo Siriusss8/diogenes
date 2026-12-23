@@ -1,4 +1,5 @@
 import type { DictionaryEntry } from '@/types/index';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<search-results>` Web Component
@@ -245,7 +246,7 @@ export class SearchResults extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
@@ -284,7 +285,7 @@ export class SearchResults extends HTMLElement {
 
     .result-item[aria-selected="true"] {
       background: var(--color-surface-hover, #f1f3f5);
-      border-left: 3px solid var(--color-primary, #4c6ef5);
+      box-shadow: inset 3px 0 0 var(--color-primary, #4c6ef5);
     }
 
     .result-item:active {

@@ -2,11 +2,12 @@
  * Deep navy backgrounds, warm gold accents, elegant serif typography.
  * Evokes late-night study sessions with ancient texts.
  *
- * Contrast ratios (WCAG AA compliance):
+ * Contrast ratios (WCAG AA compliance). Quiet text stays above 4.5:1 on
+ * raised and hovered surfaces too, so do not fade it further with opacity:
  *   Dark theme (default):
  *     Body text (#e8e4df on #141820): 13.8:1  (≥ 4.5:1 ✓)
  *     Secondary (#b8b2a8 on #141820):  8.9:1  (≥ 4.5:1 ✓)
- *     Muted (#8a8279 on #141820):      5.1:1  (≥ 4.5:1 ✓)
+ *     Muted (#9f978c on #141820):      6.2:1  (≥ 4.5:1 ✓)
  *     Gold accent (#d4a853 on #141820): 6.2:1  (≥ 4.5:1 ✓)
  *   Light theme:
  *     Body text (#1a1a2e on #faf8f5): 15.1:1  (≥ 4.5:1 ✓)
@@ -15,8 +16,7 @@
  *     Gold accent (#8b6914 on #faf8f5): 5.5:1  (≥ 4.5:1 ✓)
  */
 
-/* Import Cormorant Garamond for headwords + Inter for UI */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600&family=Noto+Serif:ital,wght@0,400;0,700;1,400&subset=greek,greek-ext&display=swap');
+@import './fonts.css';
 
 :root {
   /* Typography */
@@ -78,6 +78,8 @@
 /* Dark theme (default — dark academic) */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --color-bg: #141820;
   --color-bg-secondary: #1a2030;
   --color-bg-tertiary: #212838;
@@ -86,7 +88,7 @@
 
   --color-text: #e8e4df;
   --color-text-secondary: #b8b2a8;
-  --color-text-muted: #8a8279;
+  --color-text-muted: #9f978c;
   --color-text-inverse: #141820;
 
   --color-border: #2d3548;
@@ -107,7 +109,7 @@
   --color-headword: #f0ebe4;
   --color-definition: #d4cfc7;
   --color-sense-label: #d4a853;
-  --color-citation: #8a8279;
+  --color-citation: #9f978c;
   --color-cross-ref: #8b9dc3;
   --color-source-badge: #263040;
   --color-source-badge-text: #8b9dc3;
@@ -115,6 +117,8 @@
 
 /* Light theme */
 [data-theme="light"] {
+  color-scheme: light;
+
   --color-bg: #faf8f5;
   --color-bg-secondary: #f2efe9;
   --color-bg-tertiary: #e8e3db;
@@ -153,6 +157,8 @@
 /* System preference fallback */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
+    color-scheme: light;
+
     --color-bg: #faf8f5;
     --color-bg-secondary: #f2efe9;
     --color-bg-tertiary: #e8e3db;

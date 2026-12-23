@@ -15,6 +15,7 @@ import { BookmarksPanel } from './bookmarks-panel';
 import { VirtualKeyboard } from './virtual-keyboard';
 import { MorphResults } from './morph-results';
 import { HistoryPanel } from './history-panel';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<app-shell>` Web Component
@@ -612,7 +613,7 @@ export class AppShell extends HTMLElement {
     }
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, 'Inter', system-ui, sans-serif);
@@ -715,8 +716,7 @@ export class AppShell extends HTMLElement {
       border-radius: 0;
       cursor: pointer;
       color: var(--color-text-muted);
-      opacity: 0.7;
-      transition: opacity var(--transition-fast), color var(--transition-fast), transform 160ms var(--ease-out, ease-out);
+      transition: color var(--transition-fast), transform 160ms var(--ease-out, ease-out);
       min-height: var(--tap-target-min, 44px);
       white-space: nowrap;
     }
@@ -724,7 +724,6 @@ export class AppShell extends HTMLElement {
     .keyboard-toggle:hover,
     .history-toggle:hover,
     .bookmarks-toggle:hover {
-      opacity: 1;
       color: var(--color-primary);
     }
 
@@ -737,10 +736,25 @@ export class AppShell extends HTMLElement {
     .keyboard-toggle:focus-visible,
     .history-toggle:focus-visible,
     .bookmarks-toggle:focus-visible {
-      opacity: 1;
       color: var(--color-primary);
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
+    }
+
+    /* Give the search box a row of its own */
+    @media (max-width: 600px) {
+      .app-header {
+        flex-wrap: wrap;
+      }
+
+      .app-header search-bar {
+        order: 1;
+        flex: 1 0 100%;
+      }
+
+      .keyboard-toggle {
+        margin-left: auto;
+      }
     }
 
     .keyboard-section {
@@ -918,20 +932,35 @@ export class AppShell extends HTMLElement {
       display: none;
     }
 
-    /* Desktop layout: side-by-side at ≥ 768px */
+    /* Desktop layout: side-by-side at ≥ 768px, filling the screen so that
+       only the panels scroll. On very short screens the page scrolls too. */
     @media (min-width: 768px) {
+      .app-shell {
+        height: 100vh;
+        height: 100dvh;
+        min-height: calc(420px + var(--keyboard-height, 0px));
+      }
+
       .app-main {
         flex-direction: row;
+        flex: 1 1 0;
+        min-height: 200px;
+      }
+
+      .bookmarks-section {
+        min-height: 0;
+        max-height: 40vh;
+        overflow-y: auto;
       }
 
       .results-panel {
         flex: 0 0 360px;
-        max-height: calc(100vh - 140px);
+        min-height: 0;
       }
 
       .entry-panel {
         flex: 1;
-        max-height: calc(100vh - 120px);
+        min-height: 0;
         overflow-y: auto;
       }
 

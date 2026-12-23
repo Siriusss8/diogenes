@@ -1,4 +1,5 @@
 import { isGreekScript, toGreek } from '@/lib/transliterator';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<search-bar>` Web Component
@@ -352,7 +353,7 @@ export class SearchBar extends HTMLElement {
     return div.innerHTML;
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui);
@@ -413,7 +414,8 @@ export class SearchBar extends HTMLElement {
     .suggestion-item {
       font-family: var(--font-greek);
       font-size: var(--text-lg, 1.125rem);
-      padding: var(--space-3, 0.75rem) var(--space-6, 1.5rem);
+      line-height: var(--leading-tight, 1.25);
+      padding: var(--space-2, 0.5rem) var(--space-6, 1.5rem);
       cursor: pointer;
       color: var(--color-text);
       min-height: var(--tap-target-min, 44px);

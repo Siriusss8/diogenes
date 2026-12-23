@@ -1,3 +1,5 @@
+import { BOX_SIZING } from '@/styles/box-sizing';
+
 /**
  * `<virtual-keyboard>` Web Component
  *
@@ -173,7 +175,7 @@ export class VirtualKeyboard extends HTMLElement {
     }
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);

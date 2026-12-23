@@ -1,4 +1,5 @@
 import type { HistoryItem } from '@/types/index';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<history-panel>` Web Component
@@ -145,7 +146,7 @@ export class HistoryPanel extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
@@ -214,6 +215,9 @@ export class HistoryPanel extends HTMLElement {
     .history-button:hover,
     .history-button:focus-visible {
       background: var(--color-surface-hover, #f1f3f5);
+    }
+
+    .history-button:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: -2px;
     }
