@@ -434,3 +434,16 @@ describe('DictEntry keeps the reader in place', () => {
     expect(onLabel.defaultPrevented).toBe(false);
   });
 });
+
+describe('DictEntry save button name', () => {
+  it('should say what it saves, and keep that name once saved', () => {
+    const el = getComponent();
+    el.entry = createEntry({ lemma: 'λόγος' });
+    const button = el.shadowRoot!.querySelector('.bookmark-btn')!;
+    expect(button.getAttribute('aria-label')).toBe('Save λόγος');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    el.bookmarked = true;
+    expect(button.getAttribute('aria-label')).toBe('Save λόγος');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+});

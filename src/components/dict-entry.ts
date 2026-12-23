@@ -1,5 +1,6 @@
 import type { DictionaryEntry, Sense } from '@/types/index';
 import { LSJ_ABBREVS } from '@/lib/lsj-abbreviations';
+import { BOX_SIZING } from '@/styles/box-sizing';
 
 /**
  * `<dict-entry>` Web Component
@@ -118,9 +119,9 @@ export class DictEntry extends HTMLElement {
   private updateBookmarkButton(): void {
     const button = this._shadow.querySelector('.bookmark-btn');
     if (!button) return;
-    const label = this._bookmarked ? '✦' : '✧';
-    button.textContent = label;
-    button.setAttribute('aria-label', label);
+    button.textContent = this._bookmarked ? '✦' : '✧';
+    // aria-pressed says whether it is saved, so the name stays the same
+    button.setAttribute('aria-label', `Save ${this._entry?.lemma ?? ''}`);
     button.setAttribute('aria-pressed', String(this._bookmarked));
     button.classList.toggle('bookmarked', this._bookmarked);
   }
@@ -279,7 +280,7 @@ export class DictEntry extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
@@ -335,15 +336,13 @@ export class DictEntry extends HTMLElement {
       border-radius: var(--radius-full, 9999px);
       cursor: pointer;
       color: var(--color-text-muted, #6c757d);
-      opacity: 0.5;
-      transition: opacity var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
+      transition: color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       min-height: var(--tap-target-min, 44px);
       min-width: var(--tap-target-min, 44px);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .bookmark-btn:hover {
-        opacity: 1;
         color: var(--color-primary, #d4a853);
       }
     }
@@ -353,14 +352,12 @@ export class DictEntry extends HTMLElement {
     }
 
     .bookmark-btn:focus-visible {
-      opacity: 1;
       outline: 2px solid var(--color-primary, #d4a853);
       outline-offset: 2px;
     }
 
     .bookmark-btn.bookmarked {
       color: var(--color-primary, #d4a853);
-      opacity: 1;
       text-shadow: 0 0 8px rgba(212, 168, 83, 0.4);
     }
 
@@ -412,10 +409,11 @@ export class DictEntry extends HTMLElement {
     summary {
       cursor: pointer;
       list-style: none;
-      padding: var(--space-1, 0.25rem) 0;
+      /* One line of text fills the tap target; longer ones start level with it */
+      padding: 0.625rem 0;
       min-height: var(--tap-target-min, 44px);
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: var(--space-2, 0.5rem);
     }
 
@@ -457,7 +455,6 @@ export class DictEntry extends HTMLElement {
     .sense-definition .inline-cit {
       font-style: normal;
       color: var(--color-citation, #8a8279);
-      opacity: 0.75;
     }
 
     .sense-definition .greek-quote,
@@ -466,7 +463,6 @@ export class DictEntry extends HTMLElement {
       font-style: normal;
       font-size: inherit;
       color: inherit;
-      opacity: 1;
       quotes: none;
     }
 
@@ -552,9 +548,12 @@ export class DictEntry extends HTMLElement {
     }
 
     .cross-ref-link:hover,
-    .cross-ref-link:focus {
+    .cross-ref-link:focus-visible {
       background: var(--color-surface-hover, #f1f3f5);
       border-color: var(--color-cross-ref, #4c6ef5);
+    }
+
+    .cross-ref-link:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: 2px;
     }

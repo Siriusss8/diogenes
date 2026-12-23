@@ -1,3 +1,5 @@
+import { BOX_SIZING } from '@/styles/box-sizing';
+
 /**
  * `<credits-panel>` Web Component
  *
@@ -68,7 +70,7 @@ export class CreditsPanel extends HTMLElement {
     `;
   }
 
-  private static readonly styles = `
+  private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
