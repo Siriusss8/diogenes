@@ -399,3 +399,13 @@ describe('SearchResults before the first search', () => {
     expect(el.shadowRoot!.querySelector('.search-prompt')!.textContent).toContain('λόγος');
   });
 });
+
+describe('SearchResults position', () => {
+  it('should start each new list at the top', () => {
+    const el = document.createElement('search-results') as SearchResults;
+    document.body.appendChild(el);
+    el.scrollTop = 1200;
+    el.results = [];
+    expect(el.scrollTop).toBe(0);
+  });
+});

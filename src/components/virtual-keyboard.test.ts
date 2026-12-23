@@ -51,21 +51,12 @@ describe('VirtualKeyboard Web Component', () => {
       }
     });
 
-    it('should render common diacritical combinations', () => {
+    it('should render final sigma, a key for each accent, and delete and search', () => {
       const el = getComponent();
-      const keys = getKeys(el);
-      const keyChars = Array.from(keys).map(k => k.dataset.char);
-
-      for (const char of VirtualKeyboard.DIACRITICAL_CHARS) {
-        expect(keyChars).toContain(char);
-      }
-    });
-
-    it('should render the total expected number of keys', () => {
-      const el = getComponent();
-      const keys = getKeys(el);
-      const expectedCount = VirtualKeyboard.GREEK_LETTERS.length + VirtualKeyboard.DIACRITICAL_CHARS.length;
-      expect(keys.length).toBe(expectedCount);
+      const keys = Array.from(getKeys(el));
+      expect(keys.map(k => k.dataset.char)).toContain('ς');
+      expect(keys.map(k => k.dataset.mark).filter(Boolean)).toEqual(VirtualKeyboard.MARKS.map(m => m.mark));
+      expect(keys.map(k => k.dataset.action).filter(Boolean)).toEqual(['delete', 'search']);
     });
 
     it('should render a toggle button', () => {
@@ -159,7 +150,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       expect(input.value).toBe('teαst');
     });
@@ -174,7 +165,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const betaKey = panel.querySelector('[data-char="β"]') as HTMLButtonElement;
-      betaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      betaKey.click();
 
       expect(input.value).toBe('βtest');
     });
@@ -189,7 +180,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const gammaKey = panel.querySelector('[data-char="γ"]') as HTMLButtonElement;
-      gammaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      gammaKey.click();
 
       expect(input.value).toBe('testγ');
     });
@@ -204,7 +195,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const deltaKey = panel.querySelector('[data-char="δ"]') as HTMLButtonElement;
-      deltaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      deltaKey.click();
 
       expect(input.value).toBe('hδo');
     });
@@ -219,7 +210,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const omegaKey = panel.querySelector('[data-char="ω"]') as HTMLButtonElement;
-      omegaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      omegaKey.click();
 
       expect(input.value).toBe('ω');
     });
@@ -234,7 +225,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const etaKey = panel.querySelector('[data-char="η"]') as HTMLButtonElement;
-      etaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      etaKey.click();
 
       expect(input.selectionStart).toBe(2);
       expect(input.selectionEnd).toBe(2);
@@ -250,7 +241,7 @@ describe('VirtualKeyboard Web Component', () => {
       const focusSpy = vi.spyOn(input, 'focus');
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       expect(focusSpy).toHaveBeenCalled();
     });
@@ -264,7 +255,7 @@ describe('VirtualKeyboard Web Component', () => {
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
 
       expect(() => {
-        alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        alphaKey.click();
       }).not.toThrow();
     });
   });
@@ -281,27 +272,47 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       expect(handler).toHaveBeenCalledTimes(1);
       expect(handler.mock.calls[0][0].detail.char).toBe('α');
     });
 
-    it('should emit key-press event with correct character for diacritical keys', () => {
+    it('should put an accent on the letter before the cursor', () => {
       const el = getComponent();
       const input = createTargetInput();
+      input.value = 'λογος';
+      input.setSelectionRange(2, 2);
       el.targetInput = input;
-      el.show();
 
       const handler = vi.fn();
+      el.addEventListener('mark-press', handler);
+      getPanel(el).querySelector<HTMLButtonElement>('[data-mark="acute"]')!.click();
+
+      expect(input.value).toBe('λόγος');
+      expect(input.selectionStart).toBe(2);
+      expect(handler.mock.calls[0][0].detail.mark).toBe('acute');
+    });
+
+    it('should emit delete and search presses', () => {
+      const el = getComponent();
+      const pressed: string[] = [];
+      for (const type of ['delete-press', 'search-press']) el.addEventListener(type, () => pressed.push(type));
+      for (const action of ['delete', 'search']) {
+        getPanel(el).querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+      }
+      expect(pressed).toEqual(['delete-press', 'search-press']);
+    });
+
+    it('should not type on mousedown alone, so a click types only once', () => {
+      const el = getComponent();
+      const handler = vi.fn();
       el.addEventListener('key-press', handler);
-
-      const panel = getPanel(el);
-      const diacriticalKey = panel.querySelector('[data-char="ἀ"]') as HTMLButtonElement;
-      diacriticalKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-
+      const key = getPanel(el).querySelector<HTMLButtonElement>('[data-char="α"]')!;
+      key.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      expect(handler).not.toHaveBeenCalled();
+      key.click();
       expect(handler).toHaveBeenCalledTimes(1);
-      expect(handler.mock.calls[0][0].detail.char).toBe('ἀ');
     });
 
     it('should emit key-press even without target input', () => {
@@ -314,7 +325,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       expect(handler).toHaveBeenCalledTimes(1);
       expect(handler.mock.calls[0][0].detail.char).toBe('α');
@@ -331,7 +342,7 @@ describe('VirtualKeyboard Web Component', () => {
 
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       expect(event).not.toBeNull();
       expect(event!.bubbles).toBe(true);
@@ -379,7 +390,7 @@ describe('VirtualKeyboard Web Component', () => {
       // Click virtual key
       const panel = getPanel(el);
       const alphaKey = panel.querySelector('[data-char="α"]') as HTMLButtonElement;
-      alphaKey.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      alphaKey.click();
 
       // Then type physically
       input.value = 'αtest';
@@ -406,8 +417,8 @@ describe('VirtualKeyboard Web Component', () => {
       const el = getComponent();
       const keys = getKeys(el);
       keys.forEach(key => {
-        expect(key.getAttribute('aria-label')).toBeTruthy();
-        expect(key.getAttribute('aria-label')).toContain('Insert');
+        expect(key.getAttribute('aria-label') ?? key.textContent).toBeTruthy();
+        if (key.dataset.char) expect(key.getAttribute('aria-label')).toBe(`Insert ${key.dataset.char}`);
       });
     });
 

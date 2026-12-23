@@ -1,6 +1,8 @@
 import type { DictionaryEntry, Sense } from '@/types/index';
 import { LSJ_ABBREVS } from '@/lib/lsj-abbreviations';
 import { BOX_SIZING } from '@/styles/box-sizing';
+import { AbbrTooltip } from './abbr-tooltip';
+import { icon } from './icons';
 
 /**
  * `<dict-entry>` Web Component
@@ -49,13 +51,14 @@ function addCitationTooltips(text: string): string {
   return text.replace(ABBREV_REGEX, (_match, pre: string, abbr: string) => {
     const full = LSJ_ABBREVS[abbr];
     if (!full) return `${pre}${abbr}`;
-    return `${pre}<abbr title="${full}">${abbr}</abbr>`;
+    return `${pre}<abbr data-full="${full}" tabindex="-1">${abbr}</abbr>`;
   });
 }
 export class DictEntry extends HTMLElement {
   private _entry: DictionaryEntry | null = null;
   private _bookmarked = false;
   private _shadow: ShadowRoot;
+  private _tooltip: AbbrTooltip;
 
   static get observedAttributes(): string[] {
     return [];
@@ -64,6 +67,7 @@ export class DictEntry extends HTMLElement {
   constructor() {
     super();
     this._shadow = this.attachShadow({ mode: 'open' });
+    this._tooltip = new AbbrTooltip(this._shadow);
   }
 
   get entry(): DictionaryEntry | null {
@@ -88,7 +92,12 @@ export class DictEntry extends HTMLElement {
     this.render();
   }
 
+  disconnectedCallback(): void {
+    this._tooltip.hide();
+  }
+
   private render(): void {
+    this._tooltip.hide();
     if (!this._entry) {
       this._shadow.innerHTML = '';
       return;
@@ -107,8 +116,18 @@ export class DictEntry extends HTMLElement {
         ${entry.shortDef ? `<p class="short-def" aria-label="Short definition">${this.escapeHtml(entry.shortDef)}</p>` : ''}
         ${entry.senses.length > 0 ? this.renderSenseTree(entry.senses) : ''}
         ${entry.crossRefs.length > 0 ? this.renderCrossRefs(entry.crossRefs) : ''}
+        <footer class="entry-credit">
+          <button class="credit-button" type="button">${entry.source === 'lsj' ? 'LSJ lexicon, Perseus Digital Library, CC BY-SA 3.0' : 'Data sources'}</button>
+        </footer>
       </article>
+      <div class="tooltip" id="tooltip" role="tooltip"></div>
     `;
+
+    // The abbreviations share one tab stop; there can be hundreds
+    this._shadow.querySelector('abbr[data-full]')?.setAttribute('tabindex', '0');
+    this._shadow.querySelector('.credit-button')!.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent('show-credits', { bubbles: true, composed: true }));
+    });
 
     this.updateBookmarkButton();
     this.attachCrossRefListeners();
@@ -119,7 +138,7 @@ export class DictEntry extends HTMLElement {
   private updateBookmarkButton(): void {
     const button = this._shadow.querySelector('.bookmark-btn');
     if (!button) return;
-    button.textContent = this._bookmarked ? '✦' : '✧';
+    if (!button.firstChild) button.innerHTML = icon('star');
     // aria-pressed says whether it is saved, so the name stays the same
     button.setAttribute('aria-label', `Save ${this._entry?.lemma ?? ''}`);
     button.setAttribute('aria-pressed', String(this._bookmarked));
@@ -280,7 +299,7 @@ export class DictEntry extends HTMLElement {
       .replace(/>/g, '&gt;');
   }
 
-  private static readonly styles = `${BOX_SIZING}
+  private static readonly styles = `${BOX_SIZING}${AbbrTooltip.styles}
     :host {
       display: block;
       font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
@@ -329,7 +348,7 @@ export class DictEntry extends HTMLElement {
       padding: 0;
       width: 36px;
       height: 36px;
-      font-size: 1.2rem;
+      font-size: 1.375rem;
       font-family: inherit;
       background: none;
       border: none;
@@ -348,7 +367,7 @@ export class DictEntry extends HTMLElement {
     }
 
     .bookmark-btn:active {
-      transform: scale(var(--press-scale, 0.97));
+      transform: scale(var(--press-scale-icon, 0.92));
     }
 
     .bookmark-btn:focus-visible {
@@ -358,7 +377,10 @@ export class DictEntry extends HTMLElement {
 
     .bookmark-btn.bookmarked {
       color: var(--color-primary, #d4a853);
-      text-shadow: 0 0 8px rgba(212, 168, 83, 0.4);
+    }
+
+    .bookmark-btn.bookmarked .icon {
+      fill: currentColor;
     }
 
     .entry-grammar {
@@ -423,8 +445,13 @@ export class DictEntry extends HTMLElement {
     }
 
     summary::before {
-      content: '▶';
-      font-size: var(--text-xs, 0.75rem);
+      /* Drawn, because some phones show the character ▶ as an emoji */
+      content: '';
+      flex-shrink: 0;
+      width: 0.5rem;
+      height: 0.625rem;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
       transition: transform var(--transition-fast, 150ms ease);
       display: inline-block;
     }
@@ -504,9 +531,50 @@ export class DictEntry extends HTMLElement {
       cursor: help;
     }
 
-    abbr:hover {
+    @media (hover: hover) and (pointer: fine) {
+      abbr:hover {
+        color: var(--color-primary, #d4a853);
+        border-bottom-color: var(--color-primary, #d4a853);
+      }
+
+      .cross-ref-link:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+        border-color: var(--color-cross-ref, #4c6ef5);
+      }
+
+      .credit-button:hover {
+        color: var(--color-text, #212529);
+      }
+    }
+
+    abbr:focus-visible {
       color: var(--color-primary, #d4a853);
-      border-bottom-color: var(--color-primary, #d4a853);
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    .entry-credit {
+      margin-top: var(--space-6, 1.5rem);
+      border-top: 1px solid var(--color-border, #dee2e6);
+    }
+
+    .credit-button {
+      min-height: var(--tap-target-min, 44px);
+      padding: var(--space-2, 0.5rem) 0;
+      font: inherit;
+      font-size: var(--text-xs, 0.75rem);
+      text-align: left;
+      color: var(--color-text-muted, #6c757d);
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: color var(--transition-fast, 150ms ease);
+    }
+
+    .credit-button:focus-visible {
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: 2px;
     }
 
     .cross-refs {
@@ -546,12 +614,6 @@ export class DictEntry extends HTMLElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-    }
-
-    .cross-ref-link:hover,
-    .cross-ref-link:focus-visible {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-cross-ref, #4c6ef5);
     }
 
     .cross-ref-link:focus-visible {

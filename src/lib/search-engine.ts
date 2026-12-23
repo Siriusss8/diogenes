@@ -31,7 +31,8 @@ export interface SearchEngine {
   getStatus(): Promise<DbStatus>;
   /** Send a raw request to the worker (for setup messages). */
   sendRaw(request: DistributiveOmit<WorkerRequest, 'id'>, timeout?: number): Promise<WorkerResponse>;
-  addBookmark(lemma: string): Promise<BookmarkItem[]>;
+  /** Save a word. Pass its earlier timestamp to put it back in its old place. */
+  addBookmark(lemma: string, timestamp?: number): Promise<BookmarkItem[]>;
   removeBookmark(lemma: string): Promise<BookmarkItem[]>;
   listBookmarks(): Promise<BookmarkItem[]>;
   dispose(): void;
@@ -155,8 +156,8 @@ export function createSearchEngine(
     },
 
 
-    async addBookmark(lemma: string): Promise<BookmarkItem[]> {
-      const response = await sendRequest({ type: 'bookmark.add', lemma });
+    async addBookmark(lemma: string, timestamp?: number): Promise<BookmarkItem[]> {
+      const response = await sendRequest({ type: 'bookmark.add', lemma, timestamp });
       if (response.type === 'error') {
         throw new Error(response.message);
       }

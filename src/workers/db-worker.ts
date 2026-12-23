@@ -503,9 +503,8 @@ function handleHistoryList(id: string): WorkerResponse {
  * Handle 'bookmark.add' request — insert lemma with timestamp.
  * Uses INSERT OR IGNORE to handle UNIQUE constraint (no duplicate bookmarks).
  */
-function handleBookmarkAdd(id: string, lemma: string): WorkerResponse {
+function handleBookmarkAdd(id: string, lemma: string, timestamp = Date.now()): WorkerResponse {
   try {
-    const timestamp = Date.now();
     db!.exec(
       `INSERT OR IGNORE INTO bookmarks (lemma, timestamp) VALUES (?, ?)`,
       { bind: [lemma, timestamp] }
@@ -684,7 +683,7 @@ function handleMessage(request: WorkerRequest): WorkerResponse {
       return handleHistoryList(request.id);
 
     case 'bookmark.add':
-      return handleBookmarkAdd(request.id, request.lemma);
+      return handleBookmarkAdd(request.id, request.lemma, request.timestamp);
 
     case 'bookmark.remove':
       return handleBookmarkRemove(request.id, request.lemma);

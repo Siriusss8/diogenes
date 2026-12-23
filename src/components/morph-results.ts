@@ -233,16 +233,18 @@ export class MorphResults extends HTMLElement {
       text-decoration-color: transparent;
     }
 
-    .lemma-button:hover {
-      background: var(--color-surface-hover, #f1f3f5);
-      text-decoration-color: currentColor;
+    @media (hover: hover) and (pointer: fine) {
+      .lemma-button:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+        text-decoration-color: currentColor;
+      }
     }
 
     .lemma-button:active {
       transform: scale(var(--press-scale, 0.97));
     }
 
-    .lemma-button:focus {
+    .lemma-button:focus-visible {
       outline: 2px solid var(--color-border-focus, #4c6ef5);
       outline-offset: 2px;
     }

@@ -381,27 +381,25 @@ describe('AppShell Web Component', () => {
       expect((dictEntry as any).entry).toEqual(entry);
     });
 
-    it('should not update dict-entry when lookupLemma returns null', async () => {
-      const originalEntry = createMockEntry();
+    it('should search for a cross-reference that has no entry of its own', async () => {
+      vi.useRealTimers();
+      const near = createMockEntry({ id: 9, lemma: 'ἀγνώς' });
       const el = getComponent();
       const engine = createMockSearchEngine({
-        lookupLemma: vi.fn().mockResolvedValue(null),
+        search: vi.fn().mockResolvedValue({ entries: [near], suggestions: [] }),
       });
       el.searchEngine = engine;
+      const root = el.shadowRoot!;
 
-      const dictEntry = el.shadowRoot!.querySelector('dict-entry') as any;
-      dictEntry.entry = originalEntry;
-
-      dictEntry.dispatchEvent(new CustomEvent('lookup-lemma', {
-        detail: { lemma: 'nonexistent' },
-        bubbles: true,
-        composed: true,
+      root.querySelector('dict-entry')!.dispatchEvent(new CustomEvent('lookup-lemma', {
+        detail: { lemma: 'ἄγνωστον' }, bubbles: true, composed: true,
       }));
-
-      vi.useRealTimers();
+      await flushPromises();
       await flushPromises();
 
-      expect(dictEntry.entry).toEqual(originalEntry);
+      expect(engine.search).toHaveBeenCalledWith('ἄγνωστον');
+      expect((root.querySelector('search-bar') as SearchBar).value).toBe('ἄγνωστον');
+      expect((root.querySelector('search-results') as SearchResults).results).toEqual([near]);
     });
   });
 
@@ -907,5 +905,151 @@ describe('AppShell notice', () => {
     expect(notice.querySelector('[aria-hidden="true"]')!.textContent).toBe('40%');
     el.showNotice('');
     expect(notice.hidden).toBe(true);
+  });
+});
+
+describe('AppShell header and entry panel', () => {
+  const logos = createMockEntry();
+  const lego = createMockEntry({ id: 2, lemma: 'λέγω', lemmaNormalized: 'λεγω' });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+    document.documentElement.setAttribute('data-theme', 'dark');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  function setup(overrides: Partial<SearchEngine> = {}) {
+    const el = getComponent();
+    const engine = createMockSearchEngine(overrides);
+    el.searchEngine = engine;
+    const root = el.shadowRoot!;
+    const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+    const search = async (query: string) => {
+      $('search-bar').dispatchEvent(new CustomEvent('search-submit', { detail: { query } }));
+      await flushPromises();
+    };
+    return { engine, root, $, search };
+  }
+
+  it('should open one popover at a time', () => {
+    const { $ } = setup();
+    $('.history-toggle').click();
+    $('.bookmarks-toggle').click();
+    expect($('.history-section').classList.contains('hidden')).toBe(true);
+    expect($('.history-toggle').getAttribute('aria-expanded')).toBe('false');
+    expect($('.bookmarks-section').classList.contains('hidden')).toBe(false);
+    expect($('.bookmarks-toggle').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('should close saved words on Escape and return focus to the button', () => {
+    const { $, root } = setup();
+    $('.bookmarks-toggle').click();
+    $('bookmarks-panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect($('.bookmarks-section').classList.contains('hidden')).toBe(true);
+    expect(root.activeElement).toBe($('.bookmarks-toggle'));
+  });
+
+  it('should put a removed word back in its old place', async () => {
+    const { $, engine } = setup();
+    $('bookmarks-panel').dispatchEvent(new CustomEvent('bookmark-restore', { detail: { lemma: 'λόγος', timestamp: 5 } }));
+    await flushPromises();
+    expect(engine.addBookmark).toHaveBeenCalledWith('λόγος', 5);
+  });
+
+  it('should mark the open entry in the results, or nothing if it is not listed', async () => {
+    const { $, search } = setup({
+      search: vi.fn().mockResolvedValue({ entries: [logos, lego], suggestions: [] }),
+      lookupLemma: vi.fn(async (lemma: string) => ({ ...createMockEntry({ id: lemma === 'λέγω' ? 2 : 7, lemma }) })),
+    });
+    const selected = () => $('search-results').shadowRoot!.querySelector('[aria-selected="true"] .result-headword')?.textContent;
+    const follow = async (lemma: string) => {
+      $('dict-entry').dispatchEvent(new CustomEvent('lookup-lemma', { detail: { lemma } }));
+      await flushPromises();
+    };
+    await search('λόγος');
+    expect(selected()).toBe('λόγος');
+    await follow('λέγω');
+    expect(selected()).toBe('λέγω');
+    await follow('φημί');
+    expect(selected()).toBeUndefined();
+  });
+
+  it('should show a hint in the entry panel only while it is empty', async () => {
+    const find = vi.fn().mockResolvedValue({ entries: [logos, lego], suggestions: [] });
+    const { $, search } = setup({ search: find });
+    expect($('.entry-empty').hidden).toBe(false);
+    await search('λ');
+    expect($('.entry-hint').textContent).toContain('Choose a word');
+    await search('λόγος');
+    expect($('.entry-empty').hidden).toBe(true);
+    find.mockResolvedValue({ entries: [], suggestions: [] });
+    await search('ξξξ');
+    expect($('.entry-empty').hidden).toBe(false);
+    expect($('.entry-hint').textContent).toBe('No entry for “ξξξ”.');
+  });
+
+  it('should leave the hint out when the word is an inflected form', async () => {
+    const { $, search } = setup({
+      analyzeMorphology: vi.fn().mockResolvedValue([{ form: 'λόγου', lemma: 'λόγος', headword: null, partOfSpeech: 'noun', parsing: {} }]),
+    });
+    await search('λόγου');
+    expect($('morph-results').classList.contains('hidden')).toBe(false);
+    expect($('.entry-empty').hidden).toBe(true);
+  });
+
+  it('should follow a link to an inflected form to its headword', async () => {
+    const { $, root } = setup({
+      lookupLemma: vi.fn(async (lemma: string) => (lemma === 'λόγος' ? logos : null)),
+      analyzeMorphology: vi.fn().mockResolvedValue([{ form: 'λόγων', lemma: 'λόγος', headword: 'λόγος', partOfSpeech: 'noun', parsing: {} }]),
+    });
+    $('dict-entry').dispatchEvent(new CustomEvent('lookup-lemma', { detail: { lemma: 'λόγων' } }));
+    await flushPromises();
+    expect((root.querySelector('dict-entry') as DictEntry).entry).toEqual(logos);
+    expect($('search-results').shadowRoot!.querySelector('[aria-selected="true"]')!.textContent).toContain('λόγος');
+    expect($('morph-results').classList.contains('hidden')).toBe(false);
+    expect($('.entry-empty').hidden).toBe(true);
+  });
+
+  it('should open the credits from the empty panel and from an entry', () => {
+    const { $ } = setup();
+    const dialog = $<HTMLDialogElement>('.credits-dialog');
+    dialog.showModal = vi.fn();
+    $('.credits-link').click();
+    $('dict-entry').dispatchEvent(new CustomEvent('show-credits'));
+    expect(dialog.showModal).toHaveBeenCalledTimes(2);
+    expect($('credits-panel')).not.toBeNull();
+  });
+
+  it('should stay dark until the theme is switched, then remember the choice', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }));
+    const { $ } = setup();
+    const theme = () => document.documentElement.getAttribute('data-theme');
+    expect(theme()).toBe('dark');
+    $('.theme-toggle').click();
+    expect(theme()).toBe('light');
+    expect($('.theme-toggle').getAttribute('aria-label')).toBe('Switch to dark theme');
+    expect(localStorage.getItem('diogenes-theme')).toBe('light');
+  });
+
+  it.each([[true], [false]])('should focus the search box on load only with a mouse (%s)', (mouse) => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: mouse && query.includes('hover: hover') })));
+    const { root } = setup();
+    expect(root.activeElement?.tagName).toBe(mouse ? 'SEARCH-BAR' : undefined);
+  });
+
+  it('should send Greek keys to the search box', () => {
+    const { $, root } = setup();
+    const keyboard = $('virtual-keyboard').shadowRoot!;
+    const press = (key: string) => keyboard.querySelector<HTMLButtonElement>(`[${key}]`)!.click();
+    press('data-char="α"');
+    press('data-mark="rough"');
+    press('data-char="β"');
+    press('data-action="delete"');
+    expect((root.querySelector('search-bar') as SearchBar).value).toBe('ἁ');
   });
 });

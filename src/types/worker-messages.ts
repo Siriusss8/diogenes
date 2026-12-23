@@ -17,7 +17,7 @@ export type WorkerRequest =
   | { id: string; type: 'autocomplete'; prefix: string; limit?: number }
   | { id: string; type: 'history.add'; query: string }
   | { id: string; type: 'history.list' }
-  | { id: string; type: 'bookmark.add'; lemma: string }
+  | { id: string; type: 'bookmark.add'; lemma: string; timestamp?: number }
   | { id: string; type: 'bookmark.remove'; lemma: string }
   | { id: string; type: 'bookmark.list' }
   | { id: string; type: 'status' }

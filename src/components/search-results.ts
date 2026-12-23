@@ -38,6 +38,8 @@ export class SearchResults extends HTMLElement {
     this._hasSearched = true;
     this._activeIndex = -1;
     this.render();
+    // The best matches come first, so don't keep the last list's position
+    this.scrollTop = 0;
   }
 
   get suggestions(): string[] {
@@ -50,9 +52,12 @@ export class SearchResults extends HTMLElement {
     this.render();
   }
 
-  /** Mark a result as the open one, without emitting `entry-select`. */
-  select(entry: DictionaryEntry): void {
-    this._activeIndex = this._results.indexOf(entry);
+  /**
+   * Mark the open entry in the list without emitting `entry-select`, or clear
+   * the mark if it isn't listed. Entries looked up elsewhere are equal copies.
+   */
+  select(entry: DictionaryEntry | null): void {
+    this._activeIndex = this._results.findIndex(r => r.id === entry?.id && r.lemma === entry.lemma);
     this.updateActiveItem();
   }
 
@@ -271,16 +276,16 @@ export class SearchResults extends HTMLElement {
       cursor: pointer;
       border-bottom: 1px solid var(--color-border, #dee2e6);
       min-height: var(--tap-target-min, 44px);
-      transition: background var(--transition-fast, 150ms ease);
     }
 
     .result-item:last-child {
       border-bottom: none;
     }
 
-    .result-item:hover,
-    .result-item.active {
-      background: var(--color-surface-hover, #f1f3f5);
+    @media (hover: hover) and (pointer: fine) {
+      .result-item:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+      }
     }
 
     .result-item[aria-selected="true"] {
@@ -365,10 +370,11 @@ export class SearchResults extends HTMLElement {
                   transform 160ms var(--ease-out, ease-out);
     }
 
-    .suggestion-btn:hover,
-    .suggestion-btn:focus {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-primary, #4c6ef5);
+    @media (hover: hover) and (pointer: fine) {
+      .suggestion-btn:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+        border-color: var(--color-primary, #4c6ef5);
+      }
     }
 
     .suggestion-btn:active {

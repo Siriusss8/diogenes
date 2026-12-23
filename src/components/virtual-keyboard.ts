@@ -1,4 +1,7 @@
+import { applyMark, deleteBack, insertText } from '@/lib/greek-accents';
+import type { GreekMark, TextEdit } from '@/lib/greek-accents';
 import { BOX_SIZING } from '@/styles/box-sizing';
+import { icon } from './icons';
 
 /**
  * `<virtual-keyboard>` Web Component
@@ -30,16 +33,18 @@ export class VirtualKeyboard extends HTMLElement {
     'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω',
   ];
 
-  /** Common vowels with diacritics */
-  static readonly DIACRITICAL_CHARS: string[] = [
-    'ά', 'ὰ', 'ᾶ', 'ἀ', 'ἁ', 'ἄ', 'ἅ', 'ἂ', 'ἃ',
-    'έ', 'ὲ', 'ἐ', 'ἑ', 'ἔ', 'ἕ',
-    'ή', 'ὴ', 'ῆ', 'ἠ', 'ἡ', 'ἤ', 'ἥ', 'ἢ', 'ἣ',
-    'ί', 'ὶ', 'ῖ', 'ἰ', 'ἱ', 'ἴ', 'ἵ',
-    'ό', 'ὸ', 'ὀ', 'ὁ', 'ὄ', 'ὅ',
-    'ύ', 'ὺ', 'ῦ', 'ὐ', 'ὑ', 'ὔ', 'ὕ',
-    'ώ', 'ὼ', 'ῶ', 'ὠ', 'ὡ', 'ὤ', 'ὥ', 'ὢ', 'ὣ',
-    'ς',
+  /** Sigma as written at the end of a word */
+  static readonly FINAL_SIGMA = 'ς';
+
+  /** Accents and breathings, which go on the letter before the cursor */
+  static readonly MARKS: ReadonlyArray<{ mark: GreekMark; symbol: string; name: string }> = [
+    { mark: 'acute', symbol: '\u00B4', name: 'Acute accent' },
+    { mark: 'grave', symbol: '\u0060', name: 'Grave accent' },
+    { mark: 'circumflex', symbol: '\u1FC0', name: 'Circumflex' },
+    { mark: 'smooth', symbol: '\u1FBF', name: 'Smooth breathing' },
+    { mark: 'rough', symbol: '\u1FFE', name: 'Rough breathing' },
+    { mark: 'iota', symbol: '\u037A', name: 'Iota subscript' },
+    { mark: 'diaeresis', symbol: '\u00A8', name: 'Diaeresis' },
   ];
 
   constructor() {
@@ -89,17 +94,14 @@ export class VirtualKeyboard extends HTMLElement {
           ⌨ Greek
         </button>
         <div class="keyboard-panel hidden">
-          <div class="key-section">
-            <div class="section-label">Letters</div>
-            <div class="key-row">
-              ${this.renderKeys(VirtualKeyboard.GREEK_LETTERS)}
-            </div>
-          </div>
-          <div class="key-section">
-            <div class="section-label">Diacritics</div>
-            <div class="key-row">
-              ${this.renderKeys(VirtualKeyboard.DIACRITICAL_CHARS)}
-            </div>
+          <p class="hint">Type a vowel, then its accent.</p>
+          <div class="key-grid">
+            ${this.renderKeys([...VirtualKeyboard.GREEK_LETTERS.slice(0, 18), VirtualKeyboard.FINAL_SIGMA, ...VirtualKeyboard.GREEK_LETTERS.slice(18)])}
+            <button class="key wide" type="button" data-action="delete" aria-label="Delete">${icon('backspace')}</button>
+            ${VirtualKeyboard.MARKS.map(({ mark, symbol, name }) =>
+              `<button class="key mark" type="button" data-mark="${mark}" aria-label="${name}">${symbol}</button>`
+            ).join('')}
+            <button class="key wide search" type="button" data-action="search">Search</button>
           </div>
         </div>
       </div>
@@ -108,7 +110,7 @@ export class VirtualKeyboard extends HTMLElement {
 
   private renderKeys(chars: string[]): string {
     return chars.map(char =>
-      `<button class="key" data-char="${char}" aria-label="Insert ${char}">${char}</button>`
+      `<button class="key" type="button" data-char="${char}" aria-label="Insert ${char}">${char}</button>`
     ).join('');
   }
 
@@ -120,45 +122,44 @@ export class VirtualKeyboard extends HTMLElement {
       this.toggle();
     });
 
-    // Use mousedown + preventDefault on keys to prevent stealing focus from input
-    panel.addEventListener('mousedown', (e: MouseEvent) => {
-      e.preventDefault();
-      const target = e.target as HTMLElement;
-      if (target.classList.contains('key')) {
-        const char = target.dataset.char;
-        if (char) {
-          this.insertCharacter(char);
-        }
+    // Keep focus in the input when a key is pressed with a pointer
+    panel.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault());
+
+    // `click` also covers Enter and Space on a focused key
+    panel.addEventListener('click', (e: MouseEvent) => {
+      const { char, mark, action } = (e.target as Element).closest<HTMLElement>('.key')?.dataset ?? {};
+      if (char) {
+        this.editTarget((input, start, end) => insertText(input.value, start, end, char));
+        this.emit('key-press', { char });
+      } else if (mark) {
+        this.editTarget((input, _start, end) => applyMark(input.value, end, mark as GreekMark));
+        this.emit('mark-press', { mark });
+      } else if (action === 'delete') {
+        this.editTarget((input, start, end) => deleteBack(input.value, start, end));
+        this.emit('delete-press');
+      } else if (action === 'search') {
+        this.emit('search-press');
       }
     });
   }
 
-  private insertCharacter(char: string): void {
-    if (this._targetInput) {
-      const start = this._targetInput.selectionStart ?? this._targetInput.value.length;
-      const end = this._targetInput.selectionEnd ?? start;
-      const value = this._targetInput.value;
-
-      // Insert character at cursor position
-      this._targetInput.value = value.slice(0, start) + char + value.slice(end);
-
-      // Move cursor after inserted character
-      const newPos = start + char.length;
-      this._targetInput.setSelectionRange(newPos, newPos);
-
-      // Restore focus to the input field
-      this._targetInput.focus();
-
-      // Dispatch input event so the search bar reacts
-      this._targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+  /** Edit the target input directly, if one was given. */
+  private editTarget(change: (input: HTMLInputElement, start: number, end: number) => TextEdit | null): void {
+    const input = this._targetInput;
+    if (!input) return;
+    const start = input.selectionStart ?? input.value.length;
+    const edit = change(input, start, input.selectionEnd ?? start);
+    if (edit) {
+      input.value = edit.text;
+      input.setSelectionRange(edit.caret, edit.caret);
     }
+    input.focus();
+    // Dispatch input event so the search bar reacts
+    if (edit) input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
 
-    // Emit key-press event
-    this.dispatchEvent(new CustomEvent('key-press', {
-      detail: { char },
-      bubbles: true,
-      composed: true,
-    }));
+  private emit(type: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   private updateVisibility(): void {
@@ -189,56 +190,30 @@ export class VirtualKeyboard extends HTMLElement {
       display: none;
     }
 
-    .toggle-btn:hover {
-      background: var(--color-surface-hover, #f1f3f5);
-      border-color: var(--color-border-focus, #4c6ef5);
-    }
-
-    .toggle-btn:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
-      outline-offset: 2px;
-    }
-
     .keyboard-panel {
-      margin-top: var(--space-2, 0.5rem);
-      padding: var(--space-3, 0.75rem);
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-md, 0.5rem);
-      background: var(--color-bg-secondary, #f8f9fa);
-      box-shadow: var(--shadow-md, 0 4px 6px rgba(0, 0, 0, 0.07));
+      max-width: 560px;
+      margin: 0 auto;
     }
 
     .keyboard-panel.hidden {
       display: none;
     }
 
-    .key-section {
-      margin-bottom: var(--space-3, 0.75rem);
-    }
-
-    .key-section:last-child {
-      margin-bottom: 0;
-    }
-
-    .section-label {
+    .hint {
+      margin: 0 0 var(--space-2, 0.5rem);
       font-size: var(--text-xs, 0.75rem);
       color: var(--color-text-muted, #6c757d);
-      margin-bottom: var(--space-1, 0.25rem);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
     }
 
-    .key-row {
-      display: flex;
-      flex-wrap: wrap;
+    .key-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
       gap: var(--space-1, 0.25rem);
     }
 
     .key {
       font-family: var(--font-greek, 'Noto Serif', serif);
       font-size: var(--text-lg, 1.125rem);
-      width: 40px;
-      height: 40px;
       min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
       display: flex;
@@ -254,12 +229,56 @@ export class VirtualKeyboard extends HTMLElement {
                   border-color var(--transition-fast, 150ms ease),
                   transform 160ms var(--ease-out, ease-out);
       user-select: none;
+      touch-action: manipulation;
+    }
+
+    .key.wide {
+      grid-column: span 2;
+    }
+
+    /* A lone accent is small and sits above the letters, so enlarge and lower it */
+    .key.mark {
+      font-size: 2.25rem;
+      line-height: 1;
+      height: var(--tap-target-min, 44px);
+      padding-top: 1.125rem;
+      color: var(--color-primary, #4c6ef5);
+    }
+
+    .key.mark[data-mark="iota"] {
+      padding: 0 0 0.875rem;
+    }
+
+    .key.search {
+      font-family: var(--font-ui, system-ui, sans-serif);
+      font-size: var(--text-sm, 0.875rem);
+      font-weight: 500;
+      color: var(--color-primary-text, #ffffff);
+      background: var(--color-primary, #4c6ef5);
+      border-color: var(--color-primary, #4c6ef5);
+    }
+
+    .key:focus-visible {
+      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline-offset: 2px;
+    }
+
+    /* Nine keys to a row leave less than the usual width, as on a phone's own
+       keyboard, but the full height */
+    @media (max-width: 600px) {
+      .key {
+        min-width: 0;
+      }
     }
 
     @media (hover: hover) and (pointer: fine) {
       .key:hover {
         background: var(--color-surface-hover, #f1f3f5);
         border-color: var(--color-border-focus, #4c6ef5);
+      }
+
+      .key.search:hover {
+        background: var(--color-primary-hover, #364fc7);
       }
     }
 

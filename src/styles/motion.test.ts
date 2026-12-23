@@ -52,13 +52,23 @@ describe('motion', () => {
     }
   });
 
-  it.each([
-    ['virtual-keyboard', '.key:hover'],
-    ['dict-entry', '.bookmark-btn:hover'],
-    ['setup', '.setup-button:hover'],
-  ])('%s %s should apply only where there is a real pointer', (part, selector) => {
-    const media = rules(css[part]).filter(r => r.selectors.includes(selector)).map(r => r.media);
-    expect(media).toEqual(['@media (hover: hover) and (pointer: fine)']);
+  it('should apply hover styles only where there is a real pointer', () => {
+    for (const [part, text] of Object.entries(css)) {
+      for (const rule of rules(text).filter(r => r.selectors.some(s => s.includes(':hover')))) {
+        expect(rule.media, `${part} ${rule.selectors}`).toBe('@media (hover: hover) and (pointer: fine)');
+      }
+    }
+  });
+
+  it('should move through results at once, with no fading rows', () => {
+    expect(declared('search-results', '.result-item')).not.toMatch(/transition/);
+  });
+
+  it.each(['.history-section', '.bookmarks-section'])('should grow %s out of its button, and close it faster', (panel) => {
+    expect(declared('app-shell', panel)).toMatch(/transform-origin:\s*top right/);
+    expect(declared('app-shell', panel)).toMatch(/transition:\s*opacity 150ms[^;]*transform 150ms/);
+    expect(declared('app-shell', `${panel}.hidden`)).toMatch(/transition:\s*opacity 100ms[^;]*transform 100ms/);
+    expect(declared('app-shell', `${panel}.hidden`, 'prefers-reduced-motion')).toMatch(/transform:\s*none/);
   });
 
   it('should slide the Greek keyboard in, and out a little faster', () => {

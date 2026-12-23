@@ -212,9 +212,10 @@ export class HistoryPanel extends HTMLElement {
       gap: var(--space-2, 0.5rem);
     }
 
-    .history-button:hover,
-    .history-button:focus-visible {
-      background: var(--color-surface-hover, #f1f3f5);
+    @media (hover: hover) and (pointer: fine) {
+      .history-button:hover {
+        background: var(--color-surface-hover, #f1f3f5);
+      }
     }
 
     .history-button:focus-visible {

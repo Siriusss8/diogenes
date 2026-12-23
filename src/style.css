@@ -102,6 +102,10 @@ body {
   width: 100%;
 }
 
+.setup-progress:focus {
+  outline: none;
+}
+
 .progress-phase {
   font-weight: 500;
   font-size: 0.9rem;

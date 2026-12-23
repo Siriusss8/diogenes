@@ -1006,6 +1006,19 @@ describe('db-worker bookmark handlers', () => {
       expect(response.items).toEqual(bookmarkItems);
     });
 
+    it('should keep the original time when a removed word is put back', async () => {
+      const handler = await initWorkerWithDb();
+      handler(new MessageEvent('message', {
+        data: { id: 'b4', type: 'bookmark.add', lemma: 'λόγος', timestamp: 1000 },
+      }));
+      await flush();
+
+      const insertCall = mockDb.exec.mock.calls.find(
+        (call: unknown[]) => typeof call[0] === 'string' && call[0].includes('INSERT OR IGNORE INTO bookmarks')
+      );
+      expect(insertCall![1]?.bind).toEqual(['λόγος', 1000]);
+    });
+
     it('should use INSERT OR IGNORE for uniqueness', async () => {
       const handler = await initWorkerWithDb();
 

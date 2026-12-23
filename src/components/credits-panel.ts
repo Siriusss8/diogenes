@@ -64,7 +64,7 @@ export class CreditsPanel extends HTMLElement {
           </li>
         </ul>
         <div class="notice-ref">
-          <p>See the <code>NOTICE</code> file in the project root for full licensing details.</p>
+          <p>See the <a href="https://github.com/Siriusss8/diogenes/blob/main/NOTICE" target="_blank" rel="noopener noreferrer"><code>NOTICE</code></a> file for full licensing details.</p>
         </div>
       </section>
     `;
@@ -126,9 +126,15 @@ export class CreditsPanel extends HTMLElement {
       text-decoration: underline;
     }
 
-    .source-description a:hover,
-    .source-description a:focus {
-      color: var(--color-primary-dark, #364fc7);
+    @media (hover: hover) and (pointer: fine) {
+      .source-description a:hover {
+        color: var(--color-primary-hover, #364fc7);
+      }
+
+      .source-link:hover {
+        text-decoration: underline;
+        color: var(--color-primary-hover, #364fc7);
+      }
     }
 
     .source-license {
@@ -157,12 +163,6 @@ export class CreditsPanel extends HTMLElement {
       min-height: var(--tap-target-min, 44px);
       display: inline-flex;
       align-items: center;
-    }
-
-    .source-link:hover,
-    .source-link:focus {
-      text-decoration: underline;
-      color: var(--color-primary-dark, #364fc7);
     }
 
     .source-link:focus-visible {

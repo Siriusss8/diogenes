@@ -8,9 +8,16 @@
     <meta name="theme-color" content="#141820" />
     <link rel="manifest" href="/manifest.json" />
     <title>Diogenes</title>
+    <script>
+      // Apply a saved theme before the first paint (see src/lib/theme-manager.ts)
+      try {
+        const theme = localStorage.getItem('diogenes-theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
   </head>
   <body>
-    <div id="app" role="application" aria-label="Diogenes Ancient Greek Dictionary"></div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
