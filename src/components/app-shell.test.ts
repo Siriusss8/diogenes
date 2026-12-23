@@ -906,6 +906,44 @@ describe('AppShell notice', () => {
     el.showNotice('');
     expect(notice.hidden).toBe(true);
   });
+
+  it('should offer buttons, and keep the focus nearby when they go', () => {
+    document.body.innerHTML = '';
+    const el = getComponent();
+    const notice = el.shadowRoot!.querySelector('.notice') as HTMLElement;
+    const run = vi.fn(() => el.showNotice('Working', '1%'));
+    el.showNotice('Rebuild?', '', [{ label: 'Rebuild', primary: true, run }, { label: 'Not now', run: () => el.showNotice('') }]);
+    expect(el.notice).toBe('Rebuild?');
+    const [rebuild] = notice.querySelectorAll('button');
+    rebuild.focus();
+    rebuild.click();
+    expect(run).toHaveBeenCalledOnce();
+    expect(notice.querySelectorAll('button')).toHaveLength(0);
+    expect(el.shadowRoot!.activeElement).toBe(notice);
+    el.showNotice('');
+    expect(el.notice).toBe('');
+  });
+});
+
+describe('AppShell after the dictionary has changed', () => {
+  it('should show the new text of the open entry and of the results', async () => {
+    document.body.innerHTML = '';
+    const el = getComponent();
+    const old = createMockEntry({ senses: [{ level: 1, label: 'I', definition: 'old text', subsenses: [], citations: [] }] });
+    const fresh = createMockEntry({ senses: [{ level: 1, label: 'I', definition: 'new text', subsenses: [], citations: [] }] });
+    const gone = createMockEntry({ id: 2, lemma: 'λογάς', lemmaNormalized: 'λογας' });
+    el.searchEngine = createMockSearchEngine({
+      search: vi.fn().mockResolvedValue({ entries: [old, gone], suggestions: [] }),
+      lookupLemma: vi.fn(async lemma => (lemma === 'λόγος' ? fresh : null)),
+    });
+    el.shadowRoot!.querySelector('search-bar')!.dispatchEvent(new CustomEvent('search-submit', { detail: { query: 'λόγος' } }));
+    await flushPromises();
+    const open = el.shadowRoot!.querySelector('dict-entry') as DictEntry;
+    expect(open.entry).toBe(old);
+    await el.reloadEntries();
+    expect(open.entry).toBe(fresh);
+    expect((el.shadowRoot!.querySelector('search-results') as SearchResults).results).toEqual([fresh, gone]);
+  });
 });
 
 describe('AppShell header and entry panel', () => {

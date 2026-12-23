@@ -73,21 +73,20 @@ export class CreditsPanel extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      color: var(--color-text, #212529);
+      font-family: var(--font-ui);
+      color: var(--color-text);
       line-height: var(--leading-normal, 1.5);
     }
 
     .credits-panel {
-      padding: var(--space-4, 1rem);
-      max-width: 640px;
+      padding: var(--space-6, 1.5rem);
     }
 
     .credits-heading {
-      font-size: var(--text-xl, 1.25rem);
-      font-weight: 700;
-      margin: 0 0 var(--space-4, 1rem) 0;
-      color: var(--color-text, #212529);
+      font-size: var(--text-2xl, 1.625rem);
+      font-weight: 600;
+      line-height: var(--leading-tight, 1.25);
+      margin: 0 var(--space-12, 3rem) var(--space-2, 0.5rem) 0;
     }
 
     .credits-list {
@@ -97,67 +96,62 @@ export class CreditsPanel extends HTMLElement {
     }
 
     .credit-item {
-      padding: var(--space-4, 1rem);
-      margin-bottom: var(--space-3, 0.75rem);
-      background: var(--color-bg-secondary, #f8f9fa);
-      border-radius: var(--radius-md, 0.5rem);
-      border-left: 3px solid var(--color-primary, #4c6ef5);
+      padding: var(--space-4, 1rem) 0 var(--space-1, 0.25rem);
+    }
+
+    .credit-item + .credit-item {
+      border-top: 1px solid var(--color-border);
     }
 
     .credit-item:last-child {
-      margin-bottom: 0;
+      padding-bottom: 0;
     }
 
     .source-name {
-      font-size: var(--text-base, 1rem);
+      font-size: var(--text-lg, 1.1875rem);
       font-weight: 600;
-      margin: 0 0 var(--space-2, 0.5rem) 0;
-      color: var(--color-text, #212529);
+      margin: 0 0 var(--space-1, 0.25rem) 0;
+      color: var(--color-text);
     }
 
     .source-description {
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-text-secondary, #495057);
-      margin: 0 0 var(--space-2, 0.5rem) 0;
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text-secondary);
+      margin: 0 0 var(--space-1, 0.25rem) 0;
     }
 
-    .source-description a {
-      color: var(--color-primary, #4c6ef5);
+    .source-description a,
+    .notice-ref a {
+      color: var(--color-primary);
       text-decoration: underline;
+      text-underline-offset: 0.2em;
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .source-description a:hover {
-        color: var(--color-primary-hover, #364fc7);
+      .source-description a:hover,
+      .notice-ref a:hover {
+        color: var(--color-primary-hover);
       }
 
       .source-link:hover {
         text-decoration: underline;
-        color: var(--color-primary-hover, #364fc7);
+        color: var(--color-primary-hover);
       }
     }
 
     .source-license {
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-text-secondary, #495057);
-      margin: 0 0 var(--space-2, 0.5rem) 0;
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text-secondary);
+      margin: 0 0 var(--space-1, 0.25rem) 0;
     }
 
     .license-badge {
-      display: inline-block;
-      font-size: var(--text-xs, 0.75rem);
-      font-weight: 600;
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      background: var(--color-surface, #ffffff);
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-sm, 0.25rem);
-      color: var(--color-text-secondary, #495057);
+      color: var(--color-text);
     }
 
     .source-link {
-      display: inline-block;
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-primary, #4c6ef5);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-primary);
       text-decoration: none;
       padding: var(--space-1, 0.25rem) 0;
       min-height: var(--tap-target-min, 44px);
@@ -166,17 +160,17 @@ export class CreditsPanel extends HTMLElement {
     }
 
     .source-link:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
-      border-radius: var(--radius-sm, 0.25rem);
+      border-radius: var(--radius-sm, 0.125rem);
     }
 
     .notice-ref {
       margin-top: var(--space-4, 1rem);
       padding-top: var(--space-4, 1rem);
-      border-top: 1px solid var(--color-border, #dee2e6);
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-text-muted, #6c757d);
+      border-top: 1px solid var(--color-border);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text-muted);
     }
 
     .notice-ref p {
@@ -184,12 +178,7 @@ export class CreditsPanel extends HTMLElement {
     }
 
     .notice-ref code {
-      font-family: var(--font-mono, 'Fira Code', monospace);
-      font-size: var(--text-xs, 0.75rem);
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      background: var(--color-surface, #ffffff);
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-sm, 0.25rem);
+      font-family: inherit;
     }
   `;
 }

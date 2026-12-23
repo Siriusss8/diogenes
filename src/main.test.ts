@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { CURRENT_VERSION } from './lib/db-builder';
 
 describe('Cross-origin isolation guard', () => {
   let originalCrossOriginIsolated: boolean;
@@ -184,7 +185,7 @@ describe('Adding word forms to an existing dictionary', () => {
     customElements.define('app-shell', class extends HTMLElement { showNotice = showNotice; });
   }
 
-  async function open(morphCount: number, addWordForms: () => Promise<boolean>, onLine = true) {
+  async function open(morphCount: number, addWordForms: () => Promise<boolean>, onLine = true, version = CURRENT_VERSION) {
     vi.resetModules();
     showNotice.mockClear();
     document.body.innerHTML = '<div id="app"></div>';
@@ -193,7 +194,7 @@ describe('Adding word forms to an existing dictionary', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.doMock('./components/app-shell', () => ({}));
     vi.doMock('./lib/search-engine', () => ({
-      createSearchEngine: () => ({ getStatus: async () => ({ isReady: true, setupRequired: false, version: '1.0.0', entryCount: 9, morphCount }) }),
+      createSearchEngine: () => ({ getStatus: async () => ({ isReady: true, setupRequired: false, version, entryCount: 9, morphCount }) }),
     }));
     const add = vi.fn(addWordForms);
     vi.doMock('./lib/word-forms', () => ({ addWordForms: add }));
@@ -227,6 +228,13 @@ describe('Adding word forms to an existing dictionary', () => {
     expect(document.querySelector('app-shell')).not.toBeNull();
     expect(showNotice).toHaveBeenLastCalledWith(expect.stringMatching(/try again/));
   });
+
+  it('should offer to rebuild an older dictionary once its word forms are there', async () => {
+    await open(0, async () => true, true, '1.0.0');
+    expect(showNotice).toHaveBeenLastCalledWith(expect.stringMatching(/Rebuilding it fixes them/), '', expect.any(Array));
+    await open(0, async () => { throw new Error('offline'); }, true, '1.0.0');
+    expect(showNotice).not.toHaveBeenCalledWith(expect.stringMatching(/Rebuilding/), '', expect.anything());
+  });
 });
 
 describe('Setup that fails', () => {
@@ -240,7 +248,7 @@ describe('Setup that fails', () => {
     vi.doMock('./styles/theme.css', () => ({}));
     vi.doMock('./style.css', () => ({}));
     vi.doMock('./lib/search-engine', () => ({
-      createSearchEngine: () => ({ getStatus: async () => ({ setupRequired: true }) }),
+      createSearchEngine: () => ({ getStatus: async () => ({ setupRequired: true, version: null }) }),
     }));
     vi.doMock('./lib/download-manager', () => ({
       SOURCE_URLS: { shortdefs: '/shortdefs' },

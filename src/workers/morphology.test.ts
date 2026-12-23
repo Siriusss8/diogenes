@@ -31,13 +31,14 @@ beforeAll(async () => {
 
   engine = createSearchEngine(undefined, () => worker);
   const { normalizeGreek } = await import('@/lib/transliterator');
+  await engine.sendRaw({ type: 'setup.beginEntries' });
   await engine.sendRaw({
     type: 'setup.insertEntries',
     entries: HEADWORDS.map((lemma, i) => ({
       id: i + 1, lemma, lemmaNormalized: normalizeGreek(lemma).replace(/-/g, ''), shortDef: null, content: '{}', source: 'lsj',
     })),
   });
-  await engine.sendRaw({ type: 'setup.setMetadata', key: 'version', value: '1.0.0' });
+  await engine.sendRaw({ type: 'setup.finishEntries', version: '1.0.0' });
 });
 
 describe('importing word forms', () => {

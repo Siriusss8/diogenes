@@ -1,5 +1,6 @@
-import type { DictionaryEntry, Sense } from '@/types/index';
+import type { Citation, DictionaryEntry, Sense } from '@/types/index';
 import { LSJ_ABBREVS } from '@/lib/lsj-abbreviations';
+import { TRANSLATION_START, TRANSLATION_END } from '@/lib/parsers/lsj-parser';
 import { BOX_SIZING } from '@/styles/box-sizing';
 import { AbbrTooltip } from './abbr-tooltip';
 import { icon } from './icons';
@@ -13,14 +14,13 @@ import { icon } from './icons';
  * - Hierarchical sense tree with collapsible sections
  * - Cross-references as clickable links (emit 'lookup-lemma' event)
  * - Source indicator badge (LSJ, shortdefs)
+ * - A list of the main senses that jumps to each one and marks where you are
  *
  * Usage:
  *   const el = document.createElement('dict-entry');
  *   el.entry = myDictionaryEntry;
  *   document.body.appendChild(el);
  */
-
-/** Common LSJ author/work abbreviations → expanded names (for tooltips). */
 
 /**
  * Abbreviation keys sorted longest-first so that compound abbreviations
@@ -59,6 +59,11 @@ export class DictEntry extends HTMLElement {
   private _bookmarked = false;
   private _shadow: ShadowRoot;
   private _tooltip: AbbrTooltip;
+  /** What scrolls around this element, to be told apart from its own content. */
+  private _scrollRoots: Node[] = [];
+  private _scrollFrame = 0;
+  /** Set while a jump scrolls, so that the jump itself decides the mark. */
+  private _jumpedAt = -Infinity;
 
   static get observedAttributes(): string[] {
     return [];
@@ -90,10 +95,16 @@ export class DictEntry extends HTMLElement {
 
   connectedCallback(): void {
     this.render();
+    // Scroll events stay inside their own shadow tree, so listen in both places
+    this._scrollRoots = [this.getRootNode(), document];
+    this._scrollRoots.forEach(root => root.addEventListener('scroll', this.handleScroll, { capture: true, passive: true }));
   }
 
   disconnectedCallback(): void {
     this._tooltip.hide();
+    this._scrollRoots.forEach(root => root.removeEventListener('scroll', this.handleScroll, { capture: true }));
+    cancelAnimationFrame(this._scrollFrame);
+    this._scrollFrame = 0;
   }
 
   private render(): void {
@@ -108,14 +119,19 @@ export class DictEntry extends HTMLElement {
       <style>${DictEntry.styles}</style>
       <article class="dict-entry" role="article" aria-label="Dictionary entry for ${this.escapeHtml(entry.lemma)}">
         <header class="entry-header">
-          <h1 class="headword" lang="grc">${this.escapeHtml(entry.lemma)}</h1>
-          <span class="source-badge" aria-label="Source: ${this.escapeHtml(entry.source)}">${this.escapeHtml(entry.source.toUpperCase())}</span>
-          <button class="bookmark-btn"></button>
+          <div class="entry-title">
+            <h1 class="headword" lang="grc" style="--letters: ${[...entry.lemma].length}">${this.escapeHtml(entry.lemma)}</h1>
+            ${entry.grammar ? `<p class="entry-grammar" lang="grc" aria-label="Grammatical info">${this.escapeHtml(entry.grammar)}</p>` : ''}
+            <span class="source-badge" aria-label="Source: ${this.escapeHtml(entry.source)}">${this.escapeHtml(entry.source.toUpperCase())}</span>
+          </div>
+          <button class="bookmark-btn" type="button"></button>
         </header>
-        ${entry.grammar ? `<p class="entry-grammar" lang="grc" aria-label="Grammatical info">${this.escapeHtml(entry.grammar)}</p>` : ''}
         ${entry.shortDef ? `<p class="short-def" aria-label="Short definition">${this.escapeHtml(entry.shortDef)}</p>` : ''}
-        ${entry.senses.length > 0 ? this.renderSenseTree(entry.senses) : ''}
-        ${entry.crossRefs.length > 0 ? this.renderCrossRefs(entry.crossRefs) : ''}
+        <div class="entry-body">
+          ${this.renderSenseIndex(entry.senses)}
+          ${entry.senses.length > 0 ? this.renderSenseTree(entry.senses) : ''}
+          ${entry.crossRefs.length > 0 ? this.renderCrossRefs(entry.crossRefs) : ''}
+        </div>
         <footer class="entry-credit">
           <button class="credit-button" type="button">${entry.source === 'lsj' ? 'LSJ lexicon, Perseus Digital Library, CC BY-SA 3.0' : 'Data sources'}</button>
         </footer>
@@ -132,13 +148,15 @@ export class DictEntry extends HTMLElement {
     this.updateBookmarkButton();
     this.attachCrossRefListeners();
     this.attachSenseListeners();
+    this.attachSenseIndexListeners();
   }
 
   /** Update the save button in place, so focus and collapsed senses survive. */
   private updateBookmarkButton(): void {
     const button = this._shadow.querySelector('.bookmark-btn');
     if (!button) return;
-    if (!button.firstChild) button.innerHTML = icon('star');
+    if (!button.firstChild) button.innerHTML = `${icon('bookmark')}<span class="bookmark-label"></span>`;
+    button.querySelector('.bookmark-label')!.textContent = this._bookmarked ? 'Saved' : 'Save';
     // aria-pressed says whether it is saved, so the name stays the same
     button.setAttribute('aria-label', `Save ${this._entry?.lemma ?? ''}`);
     button.setAttribute('aria-pressed', String(this._bookmarked));
@@ -152,27 +170,120 @@ export class DictEntry extends HTMLElement {
     });
   }
 
+  /**
+   * List the main senses of a longer entry, each named by its first words. LSJ
+   * gives senses as a flat list with levels, and often has a lone A at the top,
+   * so go down to the first level that offers a choice.
+   */
+  private renderSenseIndex(senses: Sense[]): string {
+    const labelled = senses.map((sense, i) => ({ sense, i })).filter(({ sense }) => sense.label);
+    if (labelled.length < 2) return '';
+    const deepest = labelled.map(({ sense }) => sense.level).sort((a, b) => a - b)[1];
+    const listed = labelled.filter(({ sense }) => sense.level <= deepest);
+    return `
+      <nav class="sense-index" aria-label="Main senses">
+        <ul>
+          ${listed.map(({ sense, i }) => `
+            <li><button class="sense-jump" type="button" data-sense="${i}"><span class="sense-jump-label">${this.escapeHtml(sense.label)}</span> <span class="sense-jump-name">${this.escapeHtml(this.senseName(sense))}</span></button></li>
+          `).join('')}
+        </ul>
+      </nav>
+    `;
+  }
+
+  /**
+   * The first translation in a sense, or else its first English words, or else
+   * the name of its first subsense.
+   */
+  private senseName(sense: Sense): string {
+    const translation = sense.definition.split(TRANSLATION_START)[1]?.split(TRANSLATION_END)[0];
+    const words = (translation ?? sense.definition)
+      .replace(/\u2039[^\u203A]*\u203A|\u00AB[^\u00BB]*\u00BB|\([^)]*\)/g, ' ')
+      .split(/[,;:.]/)
+      .map(part => part.replace(/[^\p{Script=Latin}\p{M}\s'’-]/gu, ' ').replace(/\s+/g, ' ').trim())
+      .find(part => part.length > 2);
+    if (words) return words;
+    return sense.subsenses.length > 0 ? this.senseName(sense.subsenses[0]) : '';
+  }
+
+  private get mainSenses(): HTMLElement[] {
+    return [...this._shadow.querySelectorAll<HTMLElement>('.senses > .sense')];
+  }
+
+  private attachSenseIndexListeners(): void {
+    this._shadow.querySelectorAll<HTMLElement>('.sense-jump').forEach(button => {
+      button.addEventListener('click', () => {
+        const index = Number(button.dataset.sense);
+        const sense = this.mainSenses[index];
+        if (!sense) return;
+        this._jumpedAt = performance.now();
+        // Move the reading position too, so Tab goes on from this sense
+        sense.tabIndex = -1;
+        sense.focus({ preventScroll: true });
+        sense.scrollIntoView?.({ block: 'start' });
+        this.markCurrentSense(index);
+      });
+    });
+    this.updateCurrentSense();
+  }
+
+  private handleScroll = (): void => {
+    if (this._scrollFrame || !this._shadow.querySelector('.sense-index')) return;
+    this._scrollFrame = requestAnimationFrame(() => {
+      this._scrollFrame = 0;
+      // The last senses may be too short to reach the top, so trust the jump
+      if (performance.now() - this._jumpedAt > 150) this.updateCurrentSense();
+    });
+  };
+
+  /** Mark the last main sense that starts in the upper part of the window. */
+  private updateCurrentSense(): void {
+    const line = window.innerHeight * 0.4;
+    const senses = this.mainSenses;
+    const listed = [...this._shadow.querySelectorAll<HTMLElement>('.sense-jump')].map(button => Number(button.dataset.sense));
+    const started = listed.filter(index => senses[index].getBoundingClientRect().top <= line);
+    this.markCurrentSense(started.at(-1) ?? listed[0]);
+  }
+
+  private markCurrentSense(index: number): void {
+    this._shadow.querySelectorAll<HTMLElement>('.sense-jump').forEach(button => {
+      const current = Number(button.dataset.sense) === index;
+      if (current === button.hasAttribute('aria-current')) return;
+      button.toggleAttribute('aria-current', current);
+      if (!current) return;
+      button.setAttribute('aria-current', 'true');
+      // Where the senses are a row, keep the marked one in view
+      const list = button.closest<HTMLElement>('.sense-index')!;
+      const offset = button.getBoundingClientRect().left - list.getBoundingClientRect().left;
+      list.scrollLeft += offset - parseFloat(getComputedStyle(list).paddingLeft || '0');
+    });
+  }
+
   private renderSenseTree(senses: Sense[]): string {
+    const top = Math.min(...senses.map(sense => sense.level).filter(level => level > 0));
     return `
       <section class="senses" aria-label="Senses">
-        ${senses.map(sense => this.renderSense(sense)).join('')}
+        ${senses.map(sense => this.renderSense(sense, sense.level - top)).join('')}
       </section>
     `;
   }
 
-  private renderSense(sense: Sense): string {
+  /** Indent says how far below the sense's siblings its level puts it. */
+  private renderSense(sense: Sense, indent = 0): string {
+    const style = indent > 0 ? ` style="--indent: ${indent}"` : '';
     const hasSubsenses = sense.subsenses && sense.subsenses.length > 0;
-    const hasCitations = sense.citations && sense.citations.length > 0;
+    const citations = this.citationsNotInText(sense);
+    const hasCitations = citations.length > 0;
 
     if (hasSubsenses) {
       return `
-        <details class="sense sense-level-${sense.level}" open>
+        <details class="sense sense-level-${sense.level}"${style} open>
           <summary>
             <span class="sense-label">${this.escapeHtml(sense.label)}</span>
             <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
           </summary>
           <div class="sense-content">
-            ${hasCitations ? this.renderCitations(sense) : ''}
+            ${hasCitations ? this.renderCitations(citations) : ''}
             ${sense.subsenses.map(sub => this.renderSense(sub)).join('')}
           </div>
         </details>
@@ -180,18 +291,25 @@ export class DictEntry extends HTMLElement {
     }
 
     return `
-      <div class="sense sense-level-${sense.level}">
+      <div class="sense sense-level-${sense.level}${sense.label ? '' : ' unlabelled'}"${style}>
         ${sense.label ? `<span class="sense-label">${this.escapeHtml(sense.label)}</span>` : ''}
         <span class="sense-definition">${this.formatDefinition(sense.definition)}</span>
-        ${hasCitations ? this.renderCitations(sense) : ''}
+        ${hasCitations ? this.renderCitations(citations) : ''}
       </div>
     `;
   }
 
-  private renderCitations(sense: Sense): string {
+  /** The definition quotes most references where they belong, so don't repeat them. */
+  private citationsNotInText(sense: Sense): Citation[] {
+    const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+    const inText = new Set([...sense.definition.matchAll(/\u2039([^\u203A]+)\u203A/g)].map(m => plain(m[1])));
+    return (sense.citations ?? []).filter(citation => !inText.has(plain(citation.reference)));
+  }
+
+  private renderCitations(citations: Citation[]): string {
     return `
       <ul class="citations" aria-label="Citations">
-        ${sense.citations.map(c => {
+        ${citations.map(c => {
           // reference often contains the full citation (author + work + loc),
           // so only show author/work separately if they aren't already in reference
           const ref = c.reference || '';
@@ -284,7 +402,10 @@ export class DictEntry extends HTMLElement {
     // Style quoted Greek: «...» -> <q>...</q>
     html = html.replace(/\u00AB([^\u00BB]+)\u00BB/g, '<q class="greek-quote" lang="grc">$1</q>');
     // Wrap remaining Greek Unicode text in styled span
-    html = html.replace(/([\u0370-\u03FF\u1F00-\u1FFF][\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F\s.,;:\-']+)/g, '<span class="greek-text" lang="grc">$1</span>');
+    html = html.replace(/([\u0370-\u03FF\u1F00-\u1FFF](?:[\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F\s.,;:\-']*[\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F.\-'])?)/g, '<span class="greek-text" lang="grc">$1</span>');
+    html = html
+      .replaceAll(TRANSLATION_START, '<span class="translation">')
+      .replaceAll(TRANSLATION_END, '</span>');
     // Apply abbreviation tooltips to visible citation text
     html = addCitationTooltips(html);
     return html;
@@ -302,158 +423,253 @@ export class DictEntry extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}${AbbrTooltip.styles}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      color: var(--color-text, #212529);
+      container-type: inline-size;
+      font-family: var(--font-ui);
+      color: var(--color-text);
       line-height: var(--leading-normal, 1.5);
     }
 
     .dict-entry {
-      padding: var(--space-4, 1rem);
+      padding: var(--space-8, 2rem) var(--entry-gutter, 1.25rem) var(--space-6, 1.5rem);
     }
 
     .entry-header {
       display: flex;
       align-items: baseline;
-      gap: var(--space-3, 0.75rem);
-      margin-bottom: var(--space-2, 0.5rem);
+      gap: var(--space-4, 1rem);
     }
 
+    .entry-title {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1, 0.25rem) var(--space-4, 1rem);
+      min-width: 0;
+    }
+
+    /* As large as the word's length and the panel allow */
     .headword {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-2xl, 1.5rem);
-      font-weight: 700;
-      color: var(--color-headword, #1a1a2e);
+      font-family: var(--font-greek);
+      font-size: clamp(2.25rem, min(16cqi, 120cqi / var(--letters, 8)), 5.75rem);
+      font-weight: 400;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+      color: var(--color-headword);
       margin: 0;
+    }
+
+    .entry-grammar {
+      font-family: var(--font-greek);
+      font-size: var(--text-2xl, 1.625rem);
       line-height: var(--leading-tight, 1.25);
+      color: var(--color-text-muted);
+      margin: 0;
     }
 
     .source-badge {
-      display: inline-block;
-      font-size: var(--text-xs, 0.75rem);
-      font-weight: 600;
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      background: var(--color-source-badge, #e9ecef);
-      color: var(--color-source-badge-text, #495057);
-      border-radius: var(--radius-sm, 0.25rem);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      vertical-align: middle;
+      font-size: var(--text-sm, 0.9375rem);
+      color: var(--color-text-muted);
     }
 
     .bookmark-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-left: auto;
+      gap: var(--space-2, 0.5rem);
+      flex-shrink: 0;
       padding: 0;
-      width: 36px;
-      height: 36px;
-      font-size: 1.375rem;
-      font-family: inherit;
+      font: inherit;
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text);
       background: none;
-      border: none;
-      border-radius: var(--radius-full, 9999px);
+      border: 1px solid var(--color-control-border);
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
-      color: var(--color-text-muted, #6c757d);
-      transition: color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
+      transition: border-color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       min-height: var(--tap-target-min, 44px);
       min-width: var(--tap-target-min, 44px);
     }
 
+    /* Its name for screen readers is set apart, so this is only for the eye */
+    .bookmark-label {
+      display: none;
+    }
+
+    .bookmark-btn .icon {
+      flex-shrink: 0;
+      font-size: 1.125rem;
+      color: var(--color-primary);
+    }
+
     @media (hover: hover) and (pointer: fine) {
       .bookmark-btn:hover {
-        color: var(--color-primary, #d4a853);
+        border-color: var(--color-primary);
       }
     }
 
     .bookmark-btn:active {
-      transform: scale(var(--press-scale-icon, 0.92));
+      transform: scale(var(--press-scale, 0.97));
     }
 
     .bookmark-btn:focus-visible {
-      outline: 2px solid var(--color-primary, #d4a853);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
-    }
-
-    .bookmark-btn.bookmarked {
-      color: var(--color-primary, #d4a853);
     }
 
     .bookmark-btn.bookmarked .icon {
       fill: currentColor;
     }
 
-    .entry-grammar {
-      font-family: var(--font-greek, 'Cormorant Garamond', 'Noto Serif', serif);
-      font-style: italic;
-      font-size: var(--text-base, 1rem);
-      color: var(--color-text-secondary, #b8b2a8);
-      margin: 0 0 var(--space-3, 0.75rem) 0;
-      letter-spacing: 0.02em;
-    }
-
     .short-def {
-      font-size: var(--text-lg, 1.125rem);
-      color: var(--color-definition, #212529);
-      margin: 0 0 var(--space-4, 1rem) 0;
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      background: var(--color-bg-secondary, #f8f9fa);
-      border-radius: var(--radius-md, 0.5rem);
-      border-left: 3px solid var(--color-primary, #4c6ef5);
+      max-width: 34em;
+      font-size: clamp(1.25rem, 3.4cqi, var(--text-2xl, 1.625rem));
+      line-height: 1.35;
+      text-wrap: pretty;
+      color: var(--color-definition);
+      margin: var(--space-3, 0.75rem) 0 0;
     }
 
-    .senses {
-      margin: var(--space-4, 1rem) 0;
+    .entry-body {
+      margin-top: var(--space-8, 2rem);
+      font-size: var(--text-base, 1.0625rem);
+      line-height: 1.6;
+    }
+
+    /* The row of senses sticks above the text, so jumps have to clear it */
+    .entry-body:has(> .sense-index) {
+      --index-space: 46px;
+    }
+
+    .entry-body > :not(.sense-index) {
+      max-width: 44rem;
+    }
+
+    /* Main senses: a row to swipe on a phone, a list beside the text on desktop */
+    .sense-index {
+      margin: 0 calc(-1 * var(--entry-gutter, 1.25rem)) var(--space-4, 1rem);
+      padding: 0 var(--entry-gutter, 1.25rem);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      border-block: 1px solid var(--color-border);
+      font-size: var(--text-sm, 0.9375rem);
+      line-height: 1.35;
+      /* Stays in reach while a long entry scrolls */
+      position: sticky;
+      top: var(--sticky-space, 0px);
+      z-index: 1;
+      background: var(--color-bg);
+    }
+
+    .sense-index ul {
+      display: flex;
+      gap: var(--space-6, 1.5rem);
+      width: max-content;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .sense-jump {
+      min-width: var(--tap-target-min, 44px);
+      min-height: var(--tap-target-min, 44px);
+      padding: 0;
+      font: inherit;
+      text-align: left;
+      color: var(--color-text-muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: color var(--transition-fast, 150ms ease);
+    }
+
+    .sense-jump-label {
+      display: inline-block;
+      margin-right: var(--space-1, 0.25rem);
+      font-weight: 600;
+      font-variant-numeric: lining-nums;
+      color: var(--color-sense-label);
+    }
+
+    .sense-jump[aria-current="true"] {
+      color: var(--color-text);
+    }
+
+    .sense-jump[aria-current="true"] .sense-jump-name {
+      text-decoration: underline;
+      text-decoration-color: var(--color-primary);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.35em;
+    }
+
+    .sense-jump:focus-visible {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: -2px;
     }
 
     .sense {
-      margin: var(--space-2, 0.5rem) 0;
-      padding-left: var(--space-4, 1rem);
+      display: grid;
+      grid-template-columns: var(--label-width, 2rem) minmax(0, 1fr);
+      align-items: baseline;
+      margin-left: calc(var(--indent, 0) * var(--indent-step, 1rem));
+      padding: 0.375rem 0;
+      scroll-margin-top: calc(var(--space-4, 1rem) + var(--sticky-space, 0px) + var(--index-space, 0px));
     }
 
-    .sense-level-0,
-    .sense-level-1 { padding-left: 0; }
-    .sense-level-2 { padding-left: var(--space-4, 1rem); }
-    .sense-level-3 { padding-left: calc(var(--space-4, 1rem) * 2); }
-    .sense-level-4 { padding-left: calc(var(--space-4, 1rem) * 3); }
+    .sense:focus {
+      outline: none;
+    }
+
+    .sense.unlabelled {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* More room before a main sense than between those under it */
+    .senses > .sense + .sense {
+      margin-top: var(--space-4, 1rem);
+    }
+
+    .senses > .sense + .sense[style] {
+      margin-top: 0;
+    }
 
     details.sense {
-      padding-left: 0;
+      display: block;
+      padding: 0;
     }
 
     details.sense > .sense-content {
-      padding-left: var(--space-4, 1rem);
+      padding-left: var(--label-width, 2rem);
     }
 
-    details.sense-level-2 { margin-left: var(--space-4, 1rem); }
-    details.sense-level-3 { margin-left: calc(var(--space-4, 1rem) * 2); }
-    details.sense-level-4 { margin-left: calc(var(--space-4, 1rem) * 3); }
-
     summary {
+      position: relative;
       cursor: pointer;
       list-style: none;
       /* One line of text fills the tap target; longer ones start level with it */
-      padding: 0.625rem 0;
+      padding: 0.5rem 0;
       min-height: var(--tap-target-min, 44px);
       display: flex;
       align-items: baseline;
-      gap: var(--space-2, 0.5rem);
     }
 
     summary::-webkit-details-marker {
       display: none;
     }
 
+    /* Hangs in the margin, so that numbers line up with or without it. Drawn,
+       because some phones show the character ▶ as an emoji */
     summary::before {
-      /* Drawn, because some phones show the character ▶ as an emoji */
       content: '';
-      flex-shrink: 0;
-      width: 0.5rem;
+      position: absolute;
+      top: 1.0625rem;
+      left: -0.9375rem;
+      width: 0.4375rem;
       height: 0.625rem;
-      background: currentColor;
+      background: var(--color-text-muted);
       clip-path: polygon(0 0, 100% 50%, 0 100%);
       transition: transform var(--transition-fast, 150ms ease);
-      display: inline-block;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -466,14 +682,22 @@ export class DictEntry extends HTMLElement {
       transform: rotate(90deg);
     }
 
+    summary:focus-visible {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: 2px;
+    }
+
     .sense-label {
-      font-weight: 700;
-      color: var(--color-sense-label, #4c6ef5);
-      min-width: 1.5em;
+      flex: 0 0 var(--label-width, 2rem);
+      font-weight: 600;
+      font-variant-numeric: lining-nums;
+      color: var(--color-sense-label);
     }
 
     .sense-definition {
-      color: var(--color-definition, #212529);
+      min-width: 0;
+      overflow-wrap: break-word;
+      color: var(--color-definition);
     }
 
     summary > .sense-definition {
@@ -482,90 +706,100 @@ export class DictEntry extends HTMLElement {
 
     .sense-definition .inline-cit {
       font-style: normal;
-      color: var(--color-citation, #8a8279);
+      color: var(--color-citation);
+    }
+
+    /* Three strengths, so that a long entry can be scanned: the translations,
+       then the Greek they translate and the words between, then references */
+    .unlabelled > .sense-definition,
+    .sense-definition:has(.translation) {
+      color: var(--color-text-secondary);
+    }
+
+    .sense-definition .translation {
+      font-weight: 600;
+      color: var(--color-definition);
     }
 
     .sense-definition .greek-quote,
     .sense-definition .greek-text {
-      font-family: var(--font-greek, 'Cormorant Garamond', 'Noto Serif', serif);
-      font-style: normal;
-      font-size: inherit;
-      color: inherit;
+      font-family: var(--font-greek);
+      font-size: 1.0625em;
+      line-height: 1;
+      color: var(--color-greek);
       quotes: none;
     }
 
     .citations {
+      grid-column: 2;
       list-style: none;
-      padding: var(--space-1, 0.25rem) 0 var(--space-1, 0.25rem) var(--space-4, 1rem);
+      padding: 0;
       margin: var(--space-1, 0.25rem) 0;
+    }
+
+    .unlabelled > .citations {
+      grid-column: 1;
     }
 
     .citation {
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-citation, #495057);
+      font-size: var(--text-sm, 0.9375rem);
+      color: var(--color-citation);
       margin: var(--space-1, 0.25rem) 0;
-    }
-
-    .citation-author {
-      font-weight: 600;
-    }
-
-    .citation-work {
-      font-style: italic;
-    }
-
-    .citation-ref {
-      margin-left: var(--space-1, 0.25rem);
     }
 
     .citation-text {
       display: block;
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-style: italic;
-      margin-top: var(--space-1, 0.25rem);
+      font-family: var(--font-greek);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-greek);
+      quotes: none;
     }
 
     abbr {
-      text-decoration: none;
-      border-bottom: 1px dotted var(--color-text-muted, #6c757d);
+      text-decoration: underline dotted 1px;
+      text-decoration-color: var(--color-control-border);
+      text-underline-offset: 0.2em;
       cursor: help;
     }
 
     @media (hover: hover) and (pointer: fine) {
       abbr:hover {
-        color: var(--color-primary, #d4a853);
-        border-bottom-color: var(--color-primary, #d4a853);
+        color: var(--color-text);
+        text-decoration-color: var(--color-primary);
+      }
+
+      .sense-jump:hover {
+        color: var(--color-text);
       }
 
       .cross-ref-link:hover {
-        background: var(--color-surface-hover, #f1f3f5);
-        border-color: var(--color-cross-ref, #4c6ef5);
+        background: var(--color-surface-hover);
+        border-color: var(--color-cross-ref);
       }
 
       .credit-button:hover {
-        color: var(--color-text, #212529);
+        color: var(--color-text);
       }
     }
 
     abbr:focus-visible {
-      color: var(--color-primary, #d4a853);
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      color: var(--color-text);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
-      border-radius: 2px;
     }
 
     .entry-credit {
-      margin-top: var(--space-6, 1.5rem);
-      border-top: 1px solid var(--color-border, #dee2e6);
+      margin-top: var(--space-8, 2rem);
+      border-top: 1px solid var(--color-border);
     }
 
     .credit-button {
       min-height: var(--tap-target-min, 44px);
       padding: var(--space-2, 0.5rem) 0;
       font: inherit;
-      font-size: var(--text-xs, 0.75rem);
+      font-size: var(--text-sm, 0.9375rem);
       text-align: left;
-      color: var(--color-text-muted, #6c757d);
+      color: var(--color-text-muted);
       background: none;
       border: none;
       cursor: pointer;
@@ -573,23 +807,23 @@ export class DictEntry extends HTMLElement {
     }
 
     .credit-button:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
     }
 
     .cross-refs {
-      margin-top: var(--space-6, 1.5rem);
-      padding-top: var(--space-4, 1rem);
-      border-top: 1px solid var(--color-border, #dee2e6);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+      margin-top: var(--space-8, 2rem);
     }
 
     .cross-refs-heading {
-      font-size: var(--text-sm, 0.875rem);
+      font-size: inherit;
       font-weight: 600;
-      color: var(--color-text-muted, #6c757d);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin: 0 0 var(--space-2, 0.5rem) 0;
+      color: var(--color-text);
+      margin: 0;
     }
 
     .cross-refs-list {
@@ -602,12 +836,13 @@ export class DictEntry extends HTMLElement {
     }
 
     .cross-ref-link {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      color: var(--color-cross-ref, #4c6ef5);
+      font-family: var(--font-greek);
+      font-size: var(--text-lg, 1.1875rem);
+      color: var(--color-cross-ref);
       text-decoration: none;
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      border-radius: var(--radius-sm, 0.25rem);
-      border: 1px solid var(--color-border, #dee2e6);
+      padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+      border-radius: var(--radius-sm, 0.125rem);
+      border: 1px solid var(--color-control-border);
       transition: background var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease), transform 160ms var(--ease-out, ease-out);
       min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
@@ -617,12 +852,74 @@ export class DictEntry extends HTMLElement {
     }
 
     .cross-ref-link:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
     }
 
     .cross-ref-link:active {
       transform: scale(var(--press-scale, 0.97));
+    }
+
+    @container (min-width: 600px) {
+      .entry-body {
+        --label-width: 2.5rem;
+        --indent-step: 2.5rem;
+        font-size: 1.1875rem;
+      }
+
+      .bookmark-btn {
+        min-width: 6.5rem;
+      }
+
+      .bookmark-label {
+        display: inline;
+      }
+
+      .citation {
+        font-size: var(--text-base, 1.0625rem);
+      }
+
+      .citation-text {
+        font-size: 1.1875rem;
+      }
+    }
+
+    @container (min-width: 860px) {
+      .entry-body:has(> .sense-index) {
+        --index-space: 0px;
+        display: grid;
+        grid-template-columns: minmax(0, 44rem) minmax(9rem, 1fr);
+        column-gap: var(--space-12, 3rem);
+      }
+
+      .entry-body > :not(.sense-index) {
+        grid-column: 1;
+      }
+
+      .sense-index {
+        grid-area: 1 / 2 / span 3 / auto;
+        align-self: start;
+        position: sticky;
+        top: var(--space-6, 1.5rem);
+        max-width: 15rem;
+        max-height: calc(100vh - 12rem);
+        margin: 0;
+        padding: 0;
+        overflow: hidden auto;
+        border-block: none;
+      }
+
+      .sense-index ul {
+        display: block;
+        width: auto;
+      }
+
+      .sense-jump {
+        display: grid;
+        grid-template-columns: 2.25rem minmax(0, 1fr);
+        align-items: center;
+        width: 100%;
+      }
     }
   `;
 }

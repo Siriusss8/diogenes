@@ -1,35 +1,27 @@
-/* Diogenes Theme — Dark Academic
- * Deep navy backgrounds, warm gold accents, elegant serif typography.
- * Evokes late-night study sessions with ancient texts.
+/* Diogenes Theme — two sides of one vase
+ * Athenian painters made the same scene twice: clay figures on black, and black
+ * figures on a light ground. The dark and light themes are those two sides.
+ * Fired clay marks the headword, the open word, sense numbers and focus, and
+ * nothing else, so that it always means something.
  *
- * Contrast ratios (WCAG AA compliance). Quiet text stays above 4.5:1 on
- * raised and hovered surfaces too, so do not fade it further with opacity:
- *   Dark theme (default):
- *     Body text (#e8e4df on #141820): 13.8:1  (≥ 4.5:1 ✓)
- *     Secondary (#b8b2a8 on #141820):  8.9:1  (≥ 4.5:1 ✓)
- *     Muted (#9f978c on #141820):      6.2:1  (≥ 4.5:1 ✓)
- *     Gold accent (#d4a853 on #141820): 6.2:1  (≥ 4.5:1 ✓)
- *   Light theme:
- *     Body text (#1a1a2e on #faf8f5): 15.1:1  (≥ 4.5:1 ✓)
- *     Secondary (#3d3929 on #faf8f5): 10.2:1  (≥ 4.5:1 ✓)
- *     Muted (#6b6355 on #faf8f5):      5.0:1  (≥ 4.5:1 ✓)
- *     Gold accent (#8b6914 on #faf8f5): 5.5:1  (≥ 4.5:1 ✓)
+ * Text keeps at least 4.5:1 and control edges 3:1 on every surface they appear
+ * on; visual.test.ts checks this. Do not fade text further with opacity.
  */
 
 @import './fonts.css';
 
 :root {
   /* Typography */
-  --font-greek: 'Cormorant Garamond', 'Noto Serif', 'Times New Roman', serif;
-  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-greek: 'GFS Didot', 'Noto Serif', 'Times New Roman', serif;
+  --font-ui: 'Source Sans 3', system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, 'JetBrains Mono', 'Fira Code', monospace;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.5rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
   --text-3xl: 2rem;
   --text-4xl: 2.5rem;
 
@@ -48,16 +40,15 @@
   --space-16: 4rem;
 
   /* Borders */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-sm: 0.125rem;
+  --radius-md: 0.1875rem;
+  --radius-lg: 0.1875rem;
   --radius-full: 9999px;
 
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 20px rgba(212, 168, 83, 0.1);
+  --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.45);
 
   /* Motion */
   --transition-fast: 150ms ease;
@@ -78,87 +69,105 @@
   }
 }
 
-/* Dark theme (default — dark academic) */
+/* Dark theme (default): clay on black */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-bg: #141820;
-  --color-bg-secondary: #1a2030;
-  --color-bg-tertiary: #212838;
-  --color-surface: #1e2636;
-  --color-surface-hover: #263040;
+  --color-bg: #14100e;
+  --color-bg-secondary: #1d1714;
+  --color-bg-tertiary: #2b221d;
+  --color-surface: #14100e;
+  --color-surface-hover: #231b17;
 
-  --color-text: #e8e4df;
-  --color-text-secondary: #b8b2a8;
-  --color-text-muted: #9f978c;
-  --color-text-inverse: #141820;
+  /* Popovers, dialogs and the keyboard sit in front of the page, so they are lighter */
+  --color-raised: #251d18;
+  --color-raised-hover: #362a22;
+  --color-raised-border: #55453a;
+  --color-raised-muted: #b8aa9f;
 
-  --color-border: #2d3548;
-  --color-border-focus: #d4a853;
+  --color-text: #f4ece5;
+  --color-text-secondary: #d3c8bf;
+  --color-text-muted: #ab9d93;
+  --color-text-inverse: #14100e;
 
-  --color-primary: #d4a853;
-  --color-primary-hover: #e4be6a;
-  --color-primary-text: #141820;
+  --color-border: #352b26;
+  --color-border-focus: #e88a54;
+  --color-control-border: #7d6e64;
+  --color-rule: #e88a54;
 
-  --color-accent: #8b9dc3;
-  --color-accent-hover: #a3b4d4;
+  --color-primary: #e88a54;
+  --color-primary-hover: #f3a578;
+  --color-primary-text: #14100e;
 
-  --color-success: #6abf7b;
-  --color-warning: #e4a853;
-  --color-error: #d46b6b;
+  /* The open word: figure and ground change places */
+  --color-selected: #e88a54;
+  --color-selected-headword: #14100e;
+  --color-selected-text: #2a1509;
+  --color-selection: #6b3a1e;
+
+  --color-success: #8cc48a;
+  --color-warning: #e6c35c;
+  --color-error: #ff9a9f;
 
   /* Entry-specific colors */
-  --color-headword: #f0ebe4;
-  --color-definition: #d4cfc7;
-  --color-sense-label: #d4a853;
-  --color-citation: #9f978c;
-  --color-cross-ref: #8b9dc3;
-  --color-source-badge: #263040;
-  --color-source-badge-text: #8b9dc3;
+  --color-headword: #e88a54;
+  --color-definition: #f4ece5;
+  --color-greek: #d3c8bf;
+  --color-sense-label: #e88a54;
+  --color-citation: #ab9d93;
+  --color-cross-ref: #e88a54;
 }
 
-/* Light theme */
+/* Light theme: black on white */
 [data-theme="light"] {
   color-scheme: light;
 
-  --shadow-sm: 0 1px 3px rgba(60, 50, 30, 0.08);
-  --shadow-md: 0 4px 12px rgba(60, 50, 30, 0.12);
-  --shadow-lg: 0 12px 40px rgba(60, 50, 30, 0.18);
+  --shadow-sm: 0 1px 3px rgba(40, 28, 20, 0.08);
+  --shadow-md: 0 4px 12px rgba(40, 28, 20, 0.12);
+  --shadow-lg: 0 10px 28px rgba(40, 28, 20, 0.16);
 
-  --color-bg: #faf8f5;
-  --color-bg-secondary: #f2efe9;
-  --color-bg-tertiary: #e8e3db;
-  --color-surface: #ffffff;
-  --color-surface-hover: #f5f2ed;
+  --color-bg: #fdfdfc;
+  --color-bg-secondary: #f6f4f2;
+  --color-bg-tertiary: #e9e5e2;
+  --color-surface: #fdfdfc;
+  --color-surface-hover: #f3f0ed;
 
-  --color-text: #1a1a2e;
-  --color-text-secondary: #3d3929;
-  --color-text-muted: #6b6355;
-  --color-text-inverse: #faf8f5;
+  --color-raised: #ffffff;
+  --color-raised-hover: #f3f0ed;
+  --color-raised-border: #cfc8c2;
+  --color-raised-muted: #695e57;
 
-  --color-border: #d4cfc7;
-  --color-border-focus: #8b6914;
+  --color-text: #1b1613;
+  --color-text-secondary: #473d37;
+  --color-text-muted: #695e57;
+  --color-text-inverse: #fdfdfc;
 
-  --color-primary: #8b6914;
-  --color-primary-hover: #6d5210;
+  --color-border: #ddd8d4;
+  --color-border-focus: #a94a18;
+  --color-control-border: #8f857e;
+  --color-rule: #1b1613;
+
+  --color-primary: #a94a18;
+  --color-primary-hover: #86370e;
   --color-primary-text: #ffffff;
 
-  --color-accent: #4a5d82;
-  --color-accent-hover: #3a4d6e;
+  --color-selected: #1b1613;
+  --color-selected-headword: #f0935c;
+  --color-selected-text: #e9ddd4;
+  --color-selection: #f6cdb3;
 
   --color-success: #2f7a3e;
-  --color-warning: #8b6914;
-  --color-error: #9e2a2a;
+  --color-warning: #775700;
+  --color-error: #a81e34;
 
   /* Entry-specific colors */
-  --color-headword: #1a1a2e;
-  --color-definition: #2d2a24;
-  --color-sense-label: #8b6914;
-  --color-citation: #6b6355;
-  --color-cross-ref: #4a5d82;
-  --color-source-badge: #e8e3db;
-  --color-source-badge-text: #6b6355;
+  --color-headword: #1b1613;
+  --color-definition: #1b1613;
+  --color-greek: #473d37;
+  --color-sense-label: #a94a18;
+  --color-citation: #695e57;
+  --color-cross-ref: #a94a18;
 }
 
 /* System preference fallback */
@@ -166,41 +175,56 @@
   :root:not([data-theme]) {
     color-scheme: light;
 
-    --shadow-sm: 0 1px 3px rgba(60, 50, 30, 0.08);
-    --shadow-md: 0 4px 12px rgba(60, 50, 30, 0.12);
-    --shadow-lg: 0 12px 40px rgba(60, 50, 30, 0.18);
+    --shadow-sm: 0 1px 3px rgba(40, 28, 20, 0.08);
+    --shadow-md: 0 4px 12px rgba(40, 28, 20, 0.12);
+    --shadow-lg: 0 10px 28px rgba(40, 28, 20, 0.16);
 
-    --color-bg: #faf8f5;
-    --color-bg-secondary: #f2efe9;
-    --color-bg-tertiary: #e8e3db;
-    --color-surface: #ffffff;
-    --color-surface-hover: #f5f2ed;
+    --color-bg: #fdfdfc;
+    --color-bg-secondary: #f6f4f2;
+    --color-bg-tertiary: #e9e5e2;
+    --color-surface: #fdfdfc;
+    --color-surface-hover: #f3f0ed;
 
-    --color-text: #1a1a2e;
-    --color-text-secondary: #3d3929;
-    --color-text-muted: #6b6355;
-    --color-text-inverse: #faf8f5;
+    --color-raised: #ffffff;
+    --color-raised-hover: #f3f0ed;
+    --color-raised-border: #cfc8c2;
+    --color-raised-muted: #695e57;
 
-    --color-border: #d4cfc7;
-    --color-border-focus: #8b6914;
+    --color-text: #1b1613;
+    --color-text-secondary: #473d37;
+    --color-text-muted: #695e57;
+    --color-text-inverse: #fdfdfc;
 
-    --color-primary: #8b6914;
-    --color-primary-hover: #6d5210;
+    --color-border: #ddd8d4;
+    --color-border-focus: #a94a18;
+    --color-control-border: #8f857e;
+    --color-rule: #1b1613;
+
+    --color-primary: #a94a18;
+    --color-primary-hover: #86370e;
     --color-primary-text: #ffffff;
 
-    --color-accent: #4a5d82;
-    --color-accent-hover: #3a4d6e;
+    --color-selected: #1b1613;
+    --color-selected-headword: #f0935c;
+    --color-selected-text: #e9ddd4;
+    --color-selection: #f6cdb3;
 
     --color-success: #2f7a3e;
-    --color-warning: #8b6914;
-    --color-error: #9e2a2a;
+    --color-warning: #775700;
+    --color-error: #a81e34;
 
-    --color-headword: #1a1a2e;
-    --color-definition: #2d2a24;
-    --color-sense-label: #8b6914;
-    --color-citation: #6b6355;
-    --color-cross-ref: #4a5d82;
-    --color-source-badge: #e8e3db;
-    --color-source-badge-text: #6b6355;
+    /* Entry-specific colors */
+    --color-headword: #1b1613;
+    --color-definition: #1b1613;
+    --color-greek: #473d37;
+    --color-sense-label: #a94a18;
+    --color-citation: #695e57;
+    --color-cross-ref: #a94a18;
   }
+}
+
+/* These inherit, so they reach the scrolling panels and the search box too */
+:root {
+  scrollbar-color: var(--color-control-border) transparent;
+  caret-color: var(--color-primary);
 }

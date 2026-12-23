@@ -54,8 +54,12 @@ export const SETUP_STEPS = [
 
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
-/** Current version identifier stored after successful setup. */
-export const CURRENT_VERSION = '1.0.0';
+/**
+ * Current version identifier stored after successful setup. Raise it when the
+ * app reads the sources differently, so that older copies are offered a rebuild.
+ * 1.1.0: complete text of senses, in order, with translations marked.
+ */
+export const CURRENT_VERSION = '1.1.0';
 
 /** Metadata key prefix for checkpoint entries. */
 const CHECKPOINT_PREFIX = 'setup_step_';

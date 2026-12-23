@@ -2,14 +2,10 @@ import './styles/theme.css'
 import './style.css'
 import { createSearchEngine } from './lib/search-engine'
 import type { SearchEngine } from './lib/search-engine'
-import { SOURCE_URLS, getLSJFileUrls, resolveSourceUrl } from './lib/download-manager'
-import { downloadSource } from './lib/download-source'
+import { buildDictionary, clearInterruptedBuild, DownloadError } from './lib/build-dictionary'
+import { offerRebuild } from './lib/rebuild-offer'
 import { addWordForms } from './lib/word-forms'
-import { parseLSJStream } from './lib/parsers/lsj-parser'
-import { parseShortdefs } from './lib/parsers/shortdefs-parser'
 import type { AppShell } from './components/app-shell'
-import type { DictionaryEntry } from './types/index'
-import type { ShortDefEntry } from './lib/parsers/shortdefs-parser'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
@@ -22,21 +18,6 @@ function registerServiceWorker(): void {
       console.warn('Service worker registration failed:', err)
     })
   }
-}
-
-/** Batch size for sending entries to the worker. */
-const BATCH_SIZE = 500
-
-/**
- * Let the browser draw the latest progress before more blocking work. Nobody is
- * watching a hidden tab, and its timers and frames are held back, so don't wait.
- */
-function nextPaint(): Promise<void> {
-  if (document.hidden) return Promise.resolve()
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => setTimeout(resolve, 0))
-    setTimeout(resolve, 100)
-  })
 }
 
 /**
@@ -92,132 +73,11 @@ async function runSetup(engine: SearchEngine): Promise<void> {
     progressSection.hidden = false
     // The button that had focus is gone
     progressSection.focus()
-    let downloading = true
 
     try {
-      // Phase 1: Download all 27 LSJ XML files
-      const lsjUrls = getLSJFileUrls()
-      const lsjChunks: string[] = []
-      const decoder = new TextDecoder()
+      await buildDictionary(engine, ({ step, detail, done }) => showProgress(step, detail, done * 85))
 
-      for (let i = 0; i < lsjUrls.length; i++) {
-        showProgress(
-          `Downloading LSJ lexicon (${i + 1}/${lsjUrls.length})...`,
-          '',
-          (i / lsjUrls.length) * 40,
-        )
-        const data = await downloadSource(resolveSourceUrl(lsjUrls[i]), (loaded, total) => {
-          const kb = (loaded / 1024).toFixed(0)
-          const filePct = total ? loaded / total : 0
-          const overallPct = ((i + filePct) / lsjUrls.length) * 40
-          showProgress(
-            `Downloading LSJ lexicon (${i + 1}/${lsjUrls.length})...`,
-            `${kb} KB`,
-            overallPct,
-          )
-        })
-        lsjChunks.push(decoder.decode(data))
-      }
-
-      // Phase 2: Download shortdefs
-      showProgress('Downloading short definitions...', '', 40)
-      const shortdefsData = await downloadSource(resolveSourceUrl(SOURCE_URLS.shortdefs), (loaded, total) => {
-        const kb = (loaded / 1024).toFixed(0)
-        const pct = total ? 40 + (loaded / total) * 5 : 40
-        showProgress('Downloading short definitions...', `${kb} KB downloaded`, pct)
-      })
-
-      // Phase 3: Parse LSJ XML files
-      downloading = false
-      showProgress('Parsing lexicon data...', 'Processing entries...', 45)
-      await nextPaint()
-      const entries: DictionaryEntry[] = []
-      for (let i = 0; i < lsjChunks.length; i++) {
-        parseLSJStream(lsjChunks[i], (entry) => {
-          // Reassign IDs sequentially
-          entry.id = entries.length + 1
-          entries.push(entry)
-        })
-        showProgress(
-          'Parsing lexicon data...',
-          `${entries.length} entries (file ${i + 1}/${lsjChunks.length})`,
-          45 + ((i + 1) / lsjChunks.length) * 10,
-        )
-        await nextPaint()
-      }
-      showProgress('Parsing lexicon data...', `${entries.length} entries parsed`, 55)
-
-      // Debug: log first few entries
-      console.log(`[Setup] Parsed ${entries.length} entries. First 3:`, entries.slice(0, 3).map(e => ({ lemma: e.lemma, lemmaNormalized: e.lemmaNormalized })))
-
-      // Phase 4: Parse shortdefs
-      showProgress('Parsing short definitions...', '', 55)
-      await nextPaint()
-      const shortdefsText = decoder.decode(shortdefsData)
-      const shortdefs: ShortDefEntry[] = parseShortdefs(shortdefsText)
-      showProgress('Parsing short definitions...', `${shortdefs.length} definitions parsed`, 58)
-
-      // Phase 5: Build shortdef lookup
-      showProgress('Compiling database...', 'Preparing entries...', 60)
-      await nextPaint()
-      const shortDefMap = new Map<string, string>()
-      for (const sd of shortdefs) {
-        if (!shortDefMap.has(sd.lemma)) {
-          shortDefMap.set(sd.lemma, sd.shortDef)
-        }
-      }
-
-      // Phase 6: Insert entries into worker DB in batches
-      const totalEntries = entries.length
-
-      for (let i = 0; i < totalEntries; i += BATCH_SIZE) {
-        const batch = entries.slice(i, i + BATCH_SIZE)
-        const workerBatch = batch.map((entry) => ({
-          id: entry.id,
-          lemma: entry.lemma,
-          lemmaNormalized: entry.lemmaNormalized.replace(/-/g, ""),
-          shortDef: shortDefMap.get(entry.lemma) ?? entry.shortDef ?? null,
-          content: JSON.stringify({
-            grammar: entry.grammar,
-            senses: entry.senses,
-            citations: entry.citations,
-            crossRefs: entry.crossRefs,
-          }),
-          source: entry.source,
-        }))
-
-        const resp = await engine.sendRaw({
-          type: 'setup.insertEntries',
-          entries: workerBatch,
-        })
-        if (resp.type === 'error') {
-          throw new Error(`Insert entries failed: ${resp.message}`)
-        }
-        if (i === 0) {
-          console.log(`[Setup] First batch inserted OK. Response type: ${resp.type}`)
-        }
-
-        const processed = Math.min(i + BATCH_SIZE, totalEntries)
-        const pct = 60 + (processed / totalEntries) * 25
-        showProgress(
-          'Compiling database...',
-          `Inserted ${processed} / ${totalEntries} entries`,
-          pct,
-        )
-      }
-
-      // Phase 7: Store version metadata
-      showProgress('Finalizing...', 'Storing metadata...', 85)
-      const metaResp = await engine.sendRaw({
-        type: 'setup.setMetadata',
-        key: 'version',
-        value: '1.0.0',
-      })
-      if (metaResp.type === 'error') {
-        throw new Error(`Set metadata failed: ${metaResp.message}`)
-      }
-
-      // Phase 8: Add word forms. The dictionary works without them, and the
+      // Add word forms. The dictionary works without them, and the
       // app tries again next time, so a failure here doesn't undo the setup.
       let wordFormsFailed = false
       try {
@@ -229,11 +89,8 @@ async function runSetup(engine: SearchEngine): Promise<void> {
         wordFormsFailed = true
       }
 
-      showProgress('Setup complete!', `${totalEntries} entries loaded`, 100)
-
-      // Verify the data is actually in the database
-      const finalStatus = await engine.getStatus()
-      console.log(`[Setup] Final DB status:`, finalStatus)
+      const { entryCount } = await engine.getStatus()
+      showProgress('Setup complete!', `${entryCount} entries loaded`, 100)
 
       // Brief pause to show completion, then show the app
       await new Promise((resolve) => setTimeout(resolve, 800))
@@ -243,7 +100,7 @@ async function runSetup(engine: SearchEngine): Promise<void> {
       if (wordFormsFailed) shell.showNotice(WORD_FORMS_FAILED)
     } catch (err) {
       console.error('[Setup] Failed:', err)
-      showError(downloading
+      showError(err instanceof DownloadError
         ? 'The dictionary could not be downloaded. Check your internet connection, then try again.'
         : 'The dictionary could not be built on this device. Try again, and free up some storage if it keeps failing.')
       progressSection.hidden = true
@@ -269,18 +126,20 @@ const WORD_FORMS_FAILED = 'Couldn\u2019t add word forms. Diogenes will try again
 
 /**
  * Add word forms to a dictionary that was set up without them, while it stays
- * usable.
+ * usable. Returns whether it has them now.
  */
-async function addMissingWordForms(engine: SearchEngine, shell: AppShell): Promise<void> {
-  if (!navigator.onLine) return
+async function addMissingWordForms(engine: SearchEngine, shell: AppShell): Promise<boolean> {
+  if (!navigator.onLine) return false
   try {
     await addWordForms(engine, (done) => {
       shell.showNotice('Adding word forms, so you can look up any inflected word.', `${Math.round(done * 100)}%`)
     })
     shell.showNotice('')
+    return true
   } catch (err) {
     console.warn('Could not add word forms:', err)
     shell.showNotice(WORD_FORMS_FAILED)
+    return false
   }
 }
 
@@ -328,7 +187,9 @@ async function init(): Promise<void> {
       }
     } else {
       const shell = await showApp(engine)
-      if (status.morphCount === 0) await addMissingWordForms(engine, shell)
+      const complete = status.morphCount > 0 || await addMissingWordForms(engine, shell)
+      if (complete) offerRebuild(engine, shell, status.version)
+      await clearInterruptedBuild(engine).catch((err) => console.warn('Could not free space:', err))
     }
   } catch (err) {
     if (!navigator.onLine) {

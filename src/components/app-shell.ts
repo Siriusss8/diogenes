@@ -19,12 +19,19 @@ import { HistoryPanel } from './history-panel';
 import { createThemeManager } from '@/lib/theme-manager';
 import type { ThemeManager } from '@/lib/theme-manager';
 import { BOX_SIZING } from '@/styles/box-sizing';
-import { icon } from './icons';
+import { icon, LOGO } from './icons';
 
 /** The panels that open under a header button. Only one is open at a time. */
 type Popover = 'history' | 'bookmarks';
 
 const START_HINT = 'Look up a word to read its entry here.';
+
+/** A button beside a notice. */
+export interface NoticeAction {
+  label: string;
+  primary?: boolean;
+  run: () => void;
+}
 
 /**
  * `<app-shell>` Web Component
@@ -151,7 +158,7 @@ export class AppShell extends HTMLElement {
       <div class="app-shell">
         <header class="app-header">
           <div class="app-brand" aria-hidden="true">
-            <span class="brand-delta">Δ</span>
+            ${LOGO}
             <span class="brand-name">Diogenes</span>
           </div>
           <search-bar></search-bar>
@@ -163,14 +170,14 @@ export class AppShell extends HTMLElement {
             </section>
           </div>
           <div class="bookmarks-anchor">
-            <button class="bookmarks-toggle" aria-label="Toggle saved words" aria-expanded="false" aria-controls="bookmarks-section">${icon('star')}<span class="btn-label">Saved</span></button>
+            <button class="bookmarks-toggle" aria-label="Toggle saved words" aria-expanded="false" aria-controls="bookmarks-section">${icon('bookmark')}<span class="btn-label">Saved</span></button>
             <section id="bookmarks-section" class="bookmarks-section hidden" aria-label="Bookmarks section">
               <bookmarks-panel></bookmarks-panel>
             </section>
           </div>
           <button class="theme-toggle" type="button"></button>
         </header>
-        <p class="notice" hidden><span role="status"></span> <span aria-hidden="true"></span></p>
+        <div class="notice" tabindex="-1" hidden><p><span role="status"></span> <span aria-hidden="true"></span></p><div class="notice-actions"></div></div>
         <section id="keyboard-section" class="keyboard-section${this._keyboardVisible ? '' : ' hidden'}" aria-label="Virtual keyboard section">
           <virtual-keyboard></virtual-keyboard>
         </section>
@@ -348,13 +355,52 @@ export class AppShell extends HTMLElement {
    * Show a line of text under the header, or hide it when given none. Changing
    * progress is kept apart so that screen readers don't announce every step.
    */
-  showNotice(text: string, progress = ''): void {
+  showNotice(text: string, progress = '', actions: NoticeAction[] = []): void {
     const notice = this._shadow.querySelector<HTMLElement>('.notice');
     if (!notice) return;
-    const [message, detail] = notice.children;
+    const [message, detail] = notice.querySelectorAll('span');
+    const buttons = notice.querySelector('.notice-actions')!;
+    const hadFocus = buttons.contains(this._shadow.activeElement);
     notice.hidden = text === '';
     if (message.textContent !== text) message.textContent = text;
     detail.textContent = progress;
+    if (actions.length === 0 && buttons.childElementCount === 0) return;
+    buttons.replaceChildren(...actions.map(({ label, primary, run }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.classList.toggle('primary', Boolean(primary));
+      button.addEventListener('click', run);
+      return button;
+    }));
+    // The button that was pressed is gone, so don't leave keyboard users nowhere
+    if (hadFocus) (notice.hidden ? this.searchBarEl : notice)?.focus();
+  }
+
+  /** The text of the notice that is showing, if any. */
+  get notice(): string {
+    const notice = this._shadow.querySelector<HTMLElement>('.notice');
+    return notice && !notice.hidden ? notice.querySelector('span')!.textContent! : '';
+  }
+
+  /** Fetch what is on screen again, after the dictionary has changed. */
+  async reloadEntries(): Promise<void> {
+    const engine = this._searchEngine;
+    const list = this.searchResultsEl;
+    if (!engine || !list) return;
+    const search = this._latestSearch;
+    const open = this.dictEntryEl?.entry ?? null;
+    try {
+      const find = async (entry: DictionaryEntry) => (await engine.lookupLemma(entry.lemma)) ?? entry;
+      const [entries, entry] = await Promise.all([Promise.all(list.results.map(find)), open && find(open)]);
+      if (search !== this._latestSearch) return;
+      list.results = entries;
+      const current = this.dictEntryEl?.entry;
+      if (!current) return;
+      this.openEntry(current === open ? entry : entries.find(e => e.lemma === current.lemma) ?? current);
+    } catch {
+      // The next search shows the new entries
+    }
   }
 
   private async handleSearch(query: string): Promise<void> {
@@ -712,31 +758,43 @@ export class AppShell extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, 'Inter', system-ui, sans-serif);
+      font-family: var(--font-ui);
       min-height: 100vh;
       background: var(--color-bg);
       color: var(--color-text);
+      /* Space at the sides of the page, and of the entry inside it */
+      --page-gutter: 1.25rem;
+      --entry-gutter: 1.25rem;
     }
 
     .app-shell {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: var(--space-6, 1.5rem);
-      padding-bottom: calc(var(--space-6, 1.5rem) + var(--keyboard-height, 0px));
+      padding-bottom: var(--keyboard-height, 0px);
     }
 
     .app-header {
       position: relative;
       flex-shrink: 0;
-      margin-bottom: var(--space-6, 1.5rem);
-      padding-bottom: var(--space-4, 1rem);
-      border-bottom: 1px solid var(--color-border);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-4, 1rem);
+      gap: var(--space-2, 0.5rem) var(--space-1, 0.25rem);
+      padding: var(--space-3, 0.75rem) var(--page-gutter) var(--space-4, 1rem);
+    }
+
+    /* The painter's double line, as drawn around a vase under the picture */
+    .app-header::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 6px;
+      border-top: 2px solid var(--color-rule);
+      border-bottom: 1px solid var(--color-rule);
+      pointer-events: none;
     }
 
     .app-brand {
@@ -744,53 +802,46 @@ export class AppShell extends HTMLElement {
       align-items: center;
       gap: var(--space-2, 0.5rem);
       flex-shrink: 0;
-    }
-
-    .brand-delta {
+      margin-right: auto;
       font-family: var(--font-greek);
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--color-primary);
+      font-size: 1.6875rem;
       line-height: 1;
     }
 
-    .brand-name {
-      font-family: var(--font-greek);
-      font-size: 1rem;
-      font-weight: 400;
-      color: var(--color-text-muted);
-      letter-spacing: 0.05em;
+    .logo {
+      height: 2.25rem;
+      color: var(--color-primary);
     }
 
-    @media (max-width: 600px) {
+    .brand-name {
+      color: var(--color-text);
+    }
+
+    /* Keep the header's buttons beside the logo on small phones */
+    @media (max-width: 24rem) {
+      .app-brand {
+        font-size: 1.5rem;
+      }
+
+      .logo {
+        height: 2rem;
+      }
+    }
+
+    @media (max-width: 22.25rem) {
       .brand-name {
         display: none;
       }
-
-      /* Prioritize search bar width on narrow screens: collapse the
-         History/Saved toggles to icon-only and tighten spacing. */
-      .app-header {
-        gap: var(--space-2, 0.5rem);
-      }
-
-      .btn-label {
-        display: none;
-      }
-
-      .keyboard-toggle,
-      .history-toggle,
-      .bookmarks-toggle,
-      .theme-toggle {
-        gap: 0;
-        padding: var(--space-2, 0.5rem);
-        min-width: var(--tap-target-min, 44px);
-        justify-content: center;
-      }
-
     }
 
+    /* The search box has a row of its own until there is room beside it */
     .app-header search-bar {
-      flex: 1;
+      order: 1;
+      flex: 1 0 100%;
+    }
+
+    .btn-label {
+      display: none;
     }
 
     .keyboard-toggle,
@@ -799,25 +850,28 @@ export class AppShell extends HTMLElement {
     .theme-toggle {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: var(--space-2, 0.5rem);
-      padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
-      font-size: var(--text-sm, 0.875rem);
-      font-family: var(--font-ui);
-      font-weight: 400;
-      letter-spacing: 0.03em;
+      padding: 0 var(--space-2, 0.5rem);
+      font: inherit;
+      font-size: var(--text-base, 1.0625rem);
       background: none;
       border: none;
-      border-left: 1px solid var(--color-border);
-      border-radius: 0;
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
-      color: var(--color-text-muted);
+      color: var(--color-text-secondary);
       transition: color var(--transition-fast), transform 160ms var(--ease-out, ease-out);
+      min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
       white-space: nowrap;
     }
 
+    .theme-toggle {
+      margin-right: -0.75rem;
+    }
+
     .app-header .icon {
-      font-size: 1.125rem;
+      font-size: 1.25rem;
       flex-shrink: 0;
     }
 
@@ -842,6 +896,7 @@ export class AppShell extends HTMLElement {
     .bookmarks-toggle[aria-expanded="true"] {
       color: var(--color-primary);
       box-shadow: inset 0 -2px 0 var(--color-primary);
+      border-radius: 0;
     }
 
     .keyboard-toggle:active,
@@ -858,24 +913,8 @@ export class AppShell extends HTMLElement {
     .credits-link:focus-visible,
     .credits-close:focus-visible {
       color: var(--color-primary);
-      outline: 2px solid var(--color-primary);
-      outline-offset: 2px;
-    }
-
-    /* Give the search box a row of its own */
-    @media (max-width: 600px) {
-      .app-header {
-        flex-wrap: wrap;
-      }
-
-      .app-header search-bar {
-        order: 1;
-        flex: 1 0 100%;
-      }
-
-      .keyboard-toggle {
-        margin-left: auto;
-      }
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: -2px;
     }
 
     .keyboard-section {
@@ -883,9 +922,9 @@ export class AppShell extends HTMLElement {
       bottom: 0;
       left: 0;
       right: 0;
-      background: var(--color-bg-secondary);
+      background: var(--color-raised);
       border-top: 1px solid var(--color-border);
-      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
       padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
       z-index: 1000;
       max-height: 40vh;
@@ -916,6 +955,16 @@ export class AppShell extends HTMLElement {
       position: relative;
     }
 
+    /* What these hold is drawn for the raised surface */
+    .bookmarks-section,
+    .history-section,
+    .credits-dialog,
+    .keyboard-section {
+      --color-surface-hover: var(--color-raised-hover);
+      --color-border: var(--color-raised-border);
+      --color-text-muted: var(--color-raised-muted);
+    }
+
     /* The panels grow out of their button, and leave a little faster */
     .bookmarks-section,
     .history-section {
@@ -927,9 +976,9 @@ export class AppShell extends HTMLElement {
       max-height: 50vh;
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: var(--color-surface);
+      background: var(--color-raised);
       border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
+      border-radius: var(--radius-lg, 0.1875rem);
       box-shadow: var(--shadow-lg);
       transform-origin: top right;
       transition: opacity 150ms var(--ease-out, ease-out), transform 150ms var(--ease-out, ease-out);
@@ -951,7 +1000,7 @@ export class AppShell extends HTMLElement {
     }
 
     /* Span the header where there is no room beside the button */
-    @media (max-width: 600px) {
+    @media (max-width: 767.98px) {
       .bookmarks-anchor,
       .history-anchor {
         position: static;
@@ -959,7 +1008,9 @@ export class AppShell extends HTMLElement {
 
       .bookmarks-section,
       .history-section {
-        left: 0;
+        top: 3.75rem;
+        right: var(--page-gutter);
+        left: var(--page-gutter);
         width: auto;
       }
     }
@@ -968,40 +1019,24 @@ export class AppShell extends HTMLElement {
       display: flex;
       flex-direction: column;
       flex: 1;
-      gap: var(--space-6, 1.5rem);
     }
 
     .results-panel {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
-      overflow-y: auto;
-      min-height: 200px;
-      box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
     }
 
     .results-header {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-      border-bottom: 1px solid var(--color-border);
+      padding: var(--space-6, 1.5rem) var(--space-4, 1rem) var(--space-2, 0.5rem) var(--page-gutter);
       flex-shrink: 0;
-    }
-
-    .results-title {
-      font-size: var(--text-xs, 0.75rem);
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
+      font-size: var(--text-base, 1.0625rem);
       color: var(--color-text-muted);
     }
 
     .results-count {
-      font-size: var(--text-xs, 0.75rem);
-      color: var(--color-text-muted);
       font-variant-numeric: tabular-nums;
     }
 
@@ -1011,11 +1046,7 @@ export class AppShell extends HTMLElement {
     }
 
     .entry-panel {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
-      min-height: 200px;
-      box-shadow: var(--shadow-sm);
+      border-top: 1px solid var(--color-border);
     }
 
     .back-to-results {
@@ -1025,16 +1056,20 @@ export class AppShell extends HTMLElement {
       display: block;
       width: 100%;
       min-height: var(--tap-target-min, 44px);
-      padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
+      padding: var(--space-2, 0.5rem) var(--page-gutter);
       text-align: left;
-      font-family: var(--font-ui);
-      font-size: var(--text-sm, 0.875rem);
+      font: inherit;
+      font-size: var(--text-base, 1.0625rem);
       color: var(--color-text-secondary);
-      background: var(--color-surface);
+      background: var(--color-bg);
       border: none;
       border-bottom: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem) var(--radius-lg, 0.75rem) 0 0;
       cursor: pointer;
+    }
+
+    /* Keep a sense that was jumped to clear of the bar above */
+    .back-to-results:not([hidden]) ~ dict-entry {
+      --sticky-space: 44px;
     }
 
     .back-to-results:active {
@@ -1042,7 +1077,7 @@ export class AppShell extends HTMLElement {
     }
 
     .back-to-results:focus-visible {
-      outline: 2px solid var(--color-primary);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: -2px;
     }
 
@@ -1051,10 +1086,78 @@ export class AppShell extends HTMLElement {
     }
 
     .notice {
-      margin: 0 0 var(--space-4);
-      font-family: var(--font-ui);
-      font-size: var(--text-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3) var(--space-6);
+      padding: var(--space-3) var(--page-gutter);
+      border-bottom: 1px solid var(--color-border);
+      font-size: var(--text-base);
       color: var(--color-text-secondary);
+    }
+
+    .notice[hidden] {
+      display: none;
+    }
+
+    .notice:focus {
+      outline: none;
+    }
+
+    .notice p {
+      flex: 1 1 24rem;
+      max-width: 44rem;
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    .notice-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .notice-actions:empty {
+      display: none;
+    }
+
+    .notice-actions button {
+      min-height: var(--tap-target-min, 44px);
+      padding: 0 var(--space-4);
+      font: inherit;
+      color: var(--color-text);
+      background: none;
+      border: 1px solid var(--color-control-border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), transform 160ms var(--ease-out, ease-out);
+    }
+
+    .notice-actions .primary {
+      font-weight: 600;
+      color: var(--color-primary-text);
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .notice-actions button:hover {
+        border-color: var(--color-primary);
+      }
+
+      .notice-actions .primary:hover {
+        background: var(--color-primary-hover);
+        border-color: var(--color-primary-hover);
+      }
+    }
+
+    .notice-actions button:active {
+      transform: scale(var(--press-scale, 0.97));
+    }
+
+    .notice-actions button:focus-visible {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: 2px;
     }
 
     .notice [aria-hidden] {
@@ -1062,8 +1165,7 @@ export class AppShell extends HTMLElement {
     }
 
     .entry-empty {
-      padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
-      text-align: center;
+      padding: var(--space-6, 1.5rem) var(--entry-gutter);
     }
 
     .entry-empty[hidden] {
@@ -1072,46 +1174,48 @@ export class AppShell extends HTMLElement {
 
     .entry-hint {
       margin: 0 0 var(--space-2, 0.5rem);
+      font-size: var(--text-xl, 1.375rem);
+      line-height: 1.35;
       text-wrap: balance;
-      color: var(--color-text-secondary);
-      line-height: var(--leading-normal, 1.5);
+      color: var(--color-text);
     }
 
     .credits-link,
     .credits-close {
       min-width: var(--tap-target-min, 44px);
       min-height: var(--tap-target-min, 44px);
-      font-family: var(--font-ui);
-      font-size: var(--text-sm, 0.875rem);
+      font: inherit;
+      font-size: var(--text-base, 1.0625rem);
       color: var(--color-text-muted);
       background: none;
       border: none;
-      border-radius: var(--radius-md, 0.5rem);
+      border-radius: var(--radius-md, 0.1875rem);
       cursor: pointer;
       transition: color var(--transition-fast);
     }
 
     .credits-link {
+      padding: 0;
       text-decoration: underline;
       text-underline-offset: 0.2em;
     }
 
     .credits-dialog {
       width: min(640px, calc(100vw - 2rem));
-      max-height: min(640px, calc(100vh - 2rem));
+      max-height: min(720px, calc(100vh - 2rem));
       padding: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
       color: var(--color-text);
-      background: var(--color-surface);
+      background: var(--color-raised);
       border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg, 0.75rem);
+      border-radius: var(--radius-lg, 0.1875rem);
       box-shadow: var(--shadow-lg);
       transition: opacity 200ms var(--ease-out, ease-out), transform 200ms var(--ease-out, ease-out);
     }
 
     .credits-dialog::backdrop {
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(20, 16, 14, 0.6);
     }
 
     @starting-style {
@@ -1139,10 +1243,31 @@ export class AppShell extends HTMLElement {
     /* Desktop layout: side-by-side at ≥ 768px, filling the screen so that
        only the panels scroll. On very short screens the page scrolls too. */
     @media (min-width: 768px) {
+      :host {
+        --page-gutter: max(1.5rem, calc((100vw - 90rem) / 2));
+        --entry-gutter: 2rem;
+      }
+
       .app-shell {
         height: 100vh;
         height: 100dvh;
         min-height: calc(420px + var(--keyboard-height, 0px));
+      }
+
+      .app-header {
+        flex-wrap: nowrap;
+        min-height: 5.75rem;
+        padding-block: 0 6px;
+      }
+
+      .app-header search-bar {
+        order: 0;
+        flex: 0 1 38.75rem;
+        margin: 0 auto 0 var(--space-6, 1.5rem);
+      }
+
+      .app-brand {
+        margin-right: 0;
       }
 
       .app-main {
@@ -1152,18 +1277,50 @@ export class AppShell extends HTMLElement {
       }
 
       .results-panel {
-        flex: 0 0 360px;
+        flex: 0 0 calc(var(--page-gutter) + 18rem);
         min-height: 0;
+        border-right: 1px solid var(--color-border);
       }
 
       .entry-panel {
         flex: 1;
+        min-width: 0;
         min-height: 0;
         overflow-y: auto;
+        border-top: none;
+        padding-right: max(0px, calc((100vw - 90rem) / 2));
       }
 
       .back-to-results {
         display: none;
+      }
+
+      .back-to-results:not([hidden]) ~ dict-entry {
+        --sticky-space: 0px;
+      }
+    }
+
+    @media (min-width: 1100px) {
+      :host {
+        --page-gutter: max(2rem, calc((100vw - 90rem) / 2));
+        --entry-gutter: 3.5rem;
+      }
+
+      .app-header {
+        gap: var(--space-2, 0.5rem);
+      }
+
+      .btn-label {
+        display: inline;
+      }
+
+      .history-toggle,
+      .bookmarks-toggle {
+        padding: 0 var(--space-3, 0.75rem);
+      }
+
+      .results-panel {
+        flex-basis: calc(var(--page-gutter) + 21.25rem);
       }
     }
   `;

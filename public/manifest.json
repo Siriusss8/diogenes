@@ -4,8 +4,8 @@
   "description": "Offline-first Ancient Greek dictionary powered by LSJ, Morpheus, and shortdefs",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#141820",
-  "background_color": "#141820",
+  "theme_color": "#14100e",
+  "background_color": "#14100e",
   "icons": [
     {
       "src": "/icons/icon-192.svg",

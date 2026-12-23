@@ -177,7 +177,7 @@ export class SearchResults extends HTMLElement {
   private renderPrompt(): void {
     this._shadow.innerHTML = `
       <style>${SearchResults.styles}</style>
-      <p class="search-prompt">Look up a word in Greek or Latin letters, such as <span lang="grc">λόγος</span> or <em>logos</em>.</p>
+      <p class="search-prompt">Look up a word in Greek or Latin letters, such as <span lang="grc">λόγος</span> or logos.</p>
     `;
   }
 
@@ -254,8 +254,8 @@ export class SearchResults extends HTMLElement {
   private static readonly styles = `${BOX_SIZING}
     :host {
       display: block;
-      font-family: var(--font-ui, system-ui, -apple-system, sans-serif);
-      color: var(--color-text, #212529);
+      font-family: var(--font-ui);
+      color: var(--color-text);
     }
 
     .search-results {
@@ -263,81 +263,84 @@ export class SearchResults extends HTMLElement {
     }
 
     .search-results:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
-      outline-offset: 2px;
-      border-radius: var(--radius-md, 0.5rem);
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: -2px;
     }
 
     .result-item {
       display: flex;
       flex-direction: column;
-      gap: var(--space-1, 0.25rem);
-      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+      gap: 0.125rem;
+      padding: var(--space-3, 0.75rem) var(--space-4, 1rem) var(--space-3, 0.75rem) var(--page-gutter, 1.25rem);
       cursor: pointer;
-      border-bottom: 1px solid var(--color-border, #dee2e6);
       min-height: var(--tap-target-min, 44px);
-    }
-
-    .result-item:last-child {
-      border-bottom: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
       .result-item:hover {
-        background: var(--color-surface-hover, #f1f3f5);
+        background: var(--color-surface-hover);
       }
     }
 
-    .result-item[aria-selected="true"] {
-      background: var(--color-surface-hover, #f1f3f5);
-      box-shadow: inset 3px 0 0 var(--color-primary, #4c6ef5);
+    .result-item:active {
+      background: var(--color-bg-tertiary);
     }
 
-    .result-item:active {
-      background: var(--color-bg-tertiary, #e9ecef);
+    /* The open word is a solid plate: figure and ground change places */
+    .result-item[aria-selected="true"] {
+      background: var(--color-selected);
+    }
+
+    .result-item[aria-selected="true"] .result-headword {
+      color: var(--color-selected-headword);
+    }
+
+    .result-item[aria-selected="true"] .result-def {
+      color: var(--color-selected-text);
     }
 
     .result-headword {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-lg, 1.125rem);
-      font-weight: 700;
-      color: var(--color-headword, #1a1a2e);
+      font-family: var(--font-greek);
+      font-size: 1.4375rem;
+      font-weight: 400;
+      color: var(--color-text);
       line-height: var(--leading-tight, 1.25);
+      overflow-wrap: anywhere;
     }
 
     .result-def {
-      font-size: var(--text-sm, 0.875rem);
-      color: var(--color-text-secondary, #495057);
-      line-height: var(--leading-normal, 1.5);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text-muted);
+      line-height: 1.4;
     }
 
     .search-prompt {
       margin: 0;
-      padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
-      text-align: center;
-      text-wrap: balance;
-      color: var(--color-text-secondary, #495057);
+      padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-6, 1.5rem) var(--page-gutter, 1.25rem);
+      text-wrap: pretty;
+      color: var(--color-text-secondary);
       line-height: var(--leading-normal, 1.5);
     }
 
     .search-prompt [lang="grc"] {
-      font-family: var(--font-greek, 'Noto Serif', serif);
+      font-family: var(--font-greek);
+      font-size: 1.0625em;
+      color: var(--color-text);
     }
 
     .no-results {
-      padding: var(--space-6, 1.5rem) var(--space-4, 1rem);
-      text-align: center;
+      padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-6, 1.5rem) var(--page-gutter, 1.25rem);
     }
 
     .no-results-message {
-      font-size: var(--text-lg, 1.125rem);
-      color: var(--color-text-muted, #6c757d);
+      font-size: var(--text-lg, 1.1875rem);
+      color: var(--color-text);
       margin: 0 0 var(--space-4, 1rem) 0;
     }
 
     .suggestions-label {
-      font-size: var(--text-base, 1rem);
-      color: var(--color-text-secondary, #495057);
+      font-size: var(--text-base, 1.0625rem);
+      color: var(--color-text-secondary);
       margin: 0 0 var(--space-2, 0.5rem) 0;
     }
 
@@ -347,17 +350,16 @@ export class SearchResults extends HTMLElement {
       margin: 0;
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
       gap: var(--space-2, 0.5rem);
     }
 
     .suggestion-btn {
-      font-family: var(--font-greek, 'Noto Serif', serif);
-      font-size: var(--text-base, 1rem);
-      color: var(--color-primary, #4c6ef5);
+      font-family: var(--font-greek);
+      font-size: var(--text-lg, 1.1875rem);
+      color: var(--color-primary);
       background: transparent;
-      border: 1px solid var(--color-border, #dee2e6);
-      border-radius: var(--radius-sm, 0.25rem);
+      border: 1px solid var(--color-control-border);
+      border-radius: var(--radius-sm, 0.125rem);
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       cursor: pointer;
       min-width: var(--tap-target-min, 44px);
@@ -372,8 +374,8 @@ export class SearchResults extends HTMLElement {
 
     @media (hover: hover) and (pointer: fine) {
       .suggestion-btn:hover {
-        background: var(--color-surface-hover, #f1f3f5);
-        border-color: var(--color-primary, #4c6ef5);
+        background: var(--color-surface-hover);
+        border-color: var(--color-primary);
       }
     }
 
@@ -382,7 +384,7 @@ export class SearchResults extends HTMLElement {
     }
 
     .suggestion-btn:focus-visible {
-      outline: 2px solid var(--color-border-focus, #4c6ef5);
+      outline: 2px solid var(--color-border-focus);
       outline-offset: 2px;
     }
   `;
