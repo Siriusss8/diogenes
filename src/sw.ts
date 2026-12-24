@@ -1,9 +1,10 @@
 /// <reference lib="webworker" />
 
-import { precacheAndRoute } from 'workbox-precaching';
+import { matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
+import { isStorageHelper, withRequestedAddress } from './lib/storage-helper';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -13,6 +14,15 @@ declare const self: ServiceWorkerGlobalScope;
  * or a Vite plugin with the list of assets to precache.
  */
 precacheAndRoute(self.__WB_MANIFEST);
+
+/** Open the stored dictionary without a connection. */
+registerRoute(
+  ({ url }) => isStorageHelper(url),
+  async ({ request, url }) => {
+    const saved = await matchPrecache(url.pathname);
+    return saved ? withRequestedAddress(saved) : fetch(request);
+  }
+);
 
 /**
  * Cache-first strategy for static assets (JS, CSS, WASM, fonts).

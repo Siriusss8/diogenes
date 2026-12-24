@@ -437,6 +437,7 @@ describe('SearchEngine', () => {
         status: {
           isReady: true,
           setupRequired: false,
+          stored: true,
           version: '1.0.0',
           entryCount: 116000,
           morphCount: 500000,
@@ -463,6 +464,7 @@ describe('SearchEngine', () => {
         status: {
           isReady: true,
           setupRequired: true,
+          stored: true,
           version: null,
           entryCount: 0,
           morphCount: 0,

@@ -59,6 +59,8 @@ export interface BookmarkItem {
 export interface DbStatus {
   isReady: boolean;
   setupRequired: boolean;
+  /** Whether the device's own storage is open. If not, the database is a temporary, empty one. */
+  stored: boolean;
   version: string | null;
   entryCount: number;
   morphCount: number;

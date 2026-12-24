@@ -143,6 +143,26 @@ async function addMissingWordForms(engine: SearchEngine, shell: AppShell): Promi
   }
 }
 
+/** Say why Diogenes can't be used, when there is also no connection. */
+function showOfflineMessage(reason: 'setup' | 'unopened'): void {
+  app.innerHTML = reason === 'setup'
+    ? `
+      <div class="offline-setup-message" role="alert">
+        <h2>No Internet Connection</h2>
+        <p>Diogenes requires an internet connection for the one-time initial setup.
+        Please connect to the internet and reload the page to download the dictionary data.</p>
+        <p>After setup is complete, the dictionary works entirely offline.</p>
+      </div>
+    `
+    : `
+      <div class="offline-setup-message" role="alert">
+        <h2>Couldn\u2019t open the dictionary</h2>
+        <p>Close Diogenes completely, then open it again. If that doesn\u2019t help,
+        open it once with an internet connection.</p>
+      </div>
+    `
+}
+
 /**
  * Initialize the application: spawn the search engine, query database status,
  * and determine whether the setup phase is needed.
@@ -174,14 +194,8 @@ async function init(): Promise<void> {
 
     if (status.setupRequired) {
       if (!navigator.onLine) {
-        app.innerHTML = `
-          <div class="offline-setup-message" role="alert">
-            <h2>No Internet Connection</h2>
-            <p>Diogenes requires an internet connection for the one-time initial setup.
-            Please connect to the internet and reload the page to download the dictionary data.</p>
-            <p>After setup is complete, the dictionary works entirely offline.</p>
-          </div>
-        `
+        // Without the device's storage, a dictionary may be there but unread
+        showOfflineMessage(status.stored ? 'setup' : 'unopened')
       } else {
         await runSetup(engine)
       }
@@ -193,14 +207,8 @@ async function init(): Promise<void> {
     }
   } catch (err) {
     if (!navigator.onLine) {
-      app.innerHTML = `
-        <div class="offline-setup-message" role="alert">
-          <h2>No Internet Connection</h2>
-          <p>Diogenes requires an internet connection for the one-time initial setup.
-          Please connect to the internet and reload the page to download the dictionary data.</p>
-          <p>After setup is complete, the dictionary works entirely offline.</p>
-        </div>
-      `
+      console.error('Could not open the dictionary:', err)
+      showOfflineMessage('unopened')
     } else {
       const message = err instanceof Error ? err.message : String(err)
       app.innerHTML = `<p>Failed to initialize: ${message}</p>`
