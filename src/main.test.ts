@@ -281,3 +281,34 @@ describe('Setup that fails', () => {
     expect(page('setup-progress').hidden).toBe(false);
   });
 });
+
+describe('Opening without a connection', () => {
+  async function open(getStatus: () => Promise<unknown>): Promise<string> {
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.doMock('./lib/search-engine', () => ({ createSearchEngine: () => ({ getStatus }) }));
+    await import('./main');
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+    return document.querySelector('[role="alert"]')!.textContent!;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should ask for a connection when the dictionary was never set up', async () => {
+    expect(await open(async () => ({ setupRequired: true, stored: true }))).toContain('one-time initial setup');
+  });
+
+  it('should not claim setup is needed when the stored dictionary could not be read', async () => {
+    for (const getStatus of [async () => ({ setupRequired: true, stored: false }), async () => { throw new Error('timed out'); }]) {
+      const text = await open(getStatus);
+      expect(text).toContain('open the dictionary');
+      expect(text).not.toContain('setup');
+    }
+  });
+});

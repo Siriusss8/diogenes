@@ -17,6 +17,7 @@ import { isGreekScript, toGreek, normalizeForm, normalizeGreek } from '@/lib/tra
 
 let db: Database | null = null;
 let isReady = false;
+let stored = false;
 let initError: string | null = null;
 
 /**
@@ -35,6 +36,7 @@ async function initDatabase(): Promise<void> {
     if (self.crossOriginIsolated && sqlite3.oo1?.OpfsDb) {
       try {
         db = new sqlite3.oo1.OpfsDb('/diogenes.sqlite3', 'c');
+        stored = true;
         console.log('[db-worker] Using OPFS database — data will persist.');
       } catch (opfsErr) {
         console.warn('[db-worker] OpfsDb failed, falling back to in-memory:', opfsErr);
@@ -401,6 +403,7 @@ function handleStatus(id: string): WorkerResponse {
   const status: DbStatus = {
     isReady,
     setupRequired: true,
+    stored,
     version: null,
     entryCount: 0,
     morphCount: 0,
